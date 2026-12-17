@@ -36,6 +36,7 @@ const Game = (() => {
   const victoryTitle = document.getElementById("victory-title");
   const victorySummary = document.getElementById("victory-summary");
   const replayBtn = document.getElementById("replay-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
   const victoryMenuBtn = document.getElementById("victory-menu-btn");
 
   // Modals
@@ -98,6 +99,13 @@ const Game = (() => {
     replayBtn.addEventListener("click", () => {
       AudioManager.playClick();
       loadLevelState();
+    });
+    nextLevelBtn.addEventListener("click", () => {
+      if (LevelManager.selectNextLevel()) {
+        AudioManager.playStartChord();
+        updateSelectedChamberBanner();
+        loadLevelState();
+      }
     });
     victoryMenuBtn.addEventListener("click", returnToMenu);
 
@@ -314,6 +322,7 @@ const Game = (() => {
         totalRotations: def.rotation,
         visualAngle: (def.rotation * Math.PI) / 2,
         powered: false,
+        bridgeChannels: def.shape === "bridge" ? { ns: false, ew: false } : null,
         flowOrder: -1,
         entryDir: null,
         fillProgress: def.type === "source" ? 1 : 0,
@@ -345,6 +354,10 @@ const Game = (() => {
       t.powered = false;
       t.flowOrder = -1;
       t.entryDir = null;
+      if (t.bridgeChannels) {
+        t.bridgeChannels.ns = false;
+        t.bridgeChannels.ew = false;
+      }
       if (t.type !== "source") {
         t.fillProgress = 0;
       }
@@ -353,14 +366,13 @@ const Game = (() => {
     const source = tileList.find((t) => t.type === "source");
     if (!source) return;
 
-    const queue = [source];
+    const queue = [{ tile: source, ports: getTilePorts(source) }];
     source.powered = true;
     source.flowOrder = 0;
     source.fillProgress = 1;
 
     while (queue.length > 0) {
-      const current = queue.shift();
-      const ports = getTilePorts(current);
+      const { tile: current, ports } = queue.shift();
 
       ports.forEach((dir) => {
         const delta = DIR_DELTAS[dir];
@@ -372,14 +384,32 @@ const Game = (() => {
         }
 
         const neighbor = grid[nr][nc];
-        if (neighbor.powered || neighbor.type === "empty") return;
+        if (neighbor.type === "empty" || neighbor.type === "blocker") return;
+
+        // Overpass bridge keeps N-S and E-W channels isolated
+        if (neighbor.shape === "bridge") {
+          const channel = delta.opposite === 0 || delta.opposite === 2 ? "ns" : "ew";
+          if (neighbor.bridgeChannels[channel]) return;
+
+          neighbor.bridgeChannels[channel] = true;
+          neighbor.powered = true;
+          neighbor.flowOrder = current.flowOrder + 1;
+          neighbor.fillProgress = 1;
+          queue.push({
+            tile: neighbor,
+            ports: channel === "ns" ? [0, 2] : [1, 3],
+          });
+          return;
+        }
+
+        if (neighbor.powered) return;
 
         const neighborPorts = getTilePorts(neighbor);
         if (neighborPorts.includes(delta.opposite)) {
           neighbor.powered = true;
           neighbor.flowOrder = current.flowOrder + 1;
           neighbor.entryDir = delta.opposite;
-          queue.push(neighbor);
+          queue.push({ tile: neighbor, ports: neighborPorts });
 
           const key = `${neighbor.col},${neighbor.row}`;
           if (previouslyPowered.has(key)) {
@@ -418,6 +448,7 @@ const Game = (() => {
       victoryTimerId = setTimeout(() => {
         victoryTitle.textContent = `${activeLevel.title} Awakened!`;
         victorySummary.textContent = `Cryo-water energized all ${musicalTiles.length} musical components and filled the cistern in ${moves} move${moves === 1 ? "" : "s"}.`;
+        nextLevelBtn.hidden = !LevelManager.hasNextUnlockedLevel();
         victoryOverlay.hidden = false;
       }, 850);
     } else if (!isSolved) {
@@ -480,14 +511,33 @@ const Game = (() => {
     if (!cell) return;
 
     const tile = grid[cell.row][cell.col];
+    if (tile.gearDriven) {
+      AudioManager.playLocked();
+      stageHint.textContent =
+        "This Driven Gear is linked — click the Master Gear above it to turn both!";
+      return;
+    }
     if (!tile.rotatable) return;
 
     tile.rotation = (tile.rotation + 1) % 4;
     tile.totalRotations += 1;
+
+    // Rotate any mechanically coupled gear in sync
+    if (tile.linkedGear) {
+      const target = grid[tile.linkedGear.row]?.[tile.linkedGear.col];
+      if (target) {
+        const dir = tile.linkedGear.dir;
+        target.rotation = (target.rotation + dir + 4) % 4;
+        target.totalRotations += dir;
+      }
+      AudioManager.playGearTurn();
+    } else {
+      AudioManager.playRotate();
+    }
+
     moves += 1;
     movesCounter.textContent = String(moves);
 
-    AudioManager.playRotate();
     evaluateWaterFlow(true);
   }
 
@@ -568,6 +618,9 @@ const Game = (() => {
         drawTileContents(tile, x, y, isHovered);
       }
     });
+
+    // Draw mechanical linkage indicators between coupled gears
+    drawGearLinkages();
   }
 
   function drawTileBackground(tile, x, y, isHovered) {
@@ -577,6 +630,10 @@ const Game = (() => {
       ctx.fillStyle = "rgba(6, 20, 38, 0.55)";
       ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
       ctx.lineWidth = 1;
+    } else if (tile.type === "blocker") {
+      ctx.fillStyle = "rgba(15, 36, 62, 0.72)";
+      ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+      ctx.lineWidth = 1.5;
     } else {
       ctx.fillStyle = tile.powered
         ? "rgba(12, 42, 74, 0.9)"
@@ -585,7 +642,9 @@ const Game = (() => {
         ? "#e0f7ff"
         : tile.powered
           ? "#38bdf8"
-          : "rgba(125, 211, 252, 0.35)";
+          : tile.isGear
+            ? "rgba(165, 243, 252, 0.5)"
+            : "rgba(125, 211, 252, 0.35)";
       ctx.lineWidth = isHovered ? 2.5 : 1.5;
 
       if (isHovered || tile.powered) {
@@ -600,7 +659,7 @@ const Game = (() => {
     ctx.stroke();
 
     // Subtle corner rivets on interactive/functional tiles
-    if (tile.type !== "empty") {
+    if (tile.type !== "empty" && tile.type !== "blocker") {
       ctx.fillStyle = tile.rotatable ? "rgba(125, 211, 252, 0.55)" : "rgba(148, 163, 184, 0.4)";
       const inset = 10;
       [
@@ -622,6 +681,16 @@ const Game = (() => {
     const cx = x + TILE_SIZE / 2;
     const cy = y + TILE_SIZE / 2;
     const half = TILE_SIZE / 2;
+
+    if (tile.type === "blocker") {
+      drawBlockerFixture(cx, cy);
+      return;
+    }
+
+    // Draw rotating gear teeth beneath the pipe channel
+    if (tile.isGear) {
+      drawGearWheel(cx, cy, tile);
+    }
 
     // Determine downstream flow direction sign relative to the tile's base path
     const baseEntryPort =
@@ -657,6 +726,49 @@ const Game = (() => {
         tile.fillProgress,
         flowSign
       );
+    } else if (tile.shape === "tee") {
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(-half, 0);
+          ctx.lineTo(half, 0);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -half);
+        },
+        tile.powered,
+        tile.fillProgress,
+        flowSign
+      );
+    } else if (tile.shape === "bridge") {
+      // Lower East-West channel
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(-half, 0);
+          ctx.lineTo(half, 0);
+        },
+        tile.bridgeChannels.ew,
+        1,
+        -1
+      );
+      // Dark insulating collar under the overpass arch
+      ctx.strokeStyle = "#04101e";
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.lineTo(0, 18);
+      ctx.stroke();
+      // Upper North-South overpass channel
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -half);
+          ctx.lineTo(0, half);
+        },
+        tile.bridgeChannels.ns,
+        1,
+        1
+      );
     } else if (tile.shape === "source") {
       strokePipePath(
         () => {
@@ -669,10 +781,13 @@ const Game = (() => {
         -1
       );
     } else if (tile.shape === "cistern") {
+      const inlet = tile.basePorts[0];
+      const [ix, iy] =
+        inlet === 0 ? [0, -half] : inlet === 1 ? [half, 0] : inlet === 2 ? [0, half] : [-half, 0];
       strokePipePath(
         () => {
           ctx.beginPath();
-          ctx.moveTo(-half, 0);
+          ctx.moveTo(ix, iy);
           ctx.lineTo(0, 0);
         },
         tile.powered,
@@ -690,6 +805,8 @@ const Game = (() => {
       drawMusicalComponentFixture(cx, cy, tile);
     } else if (tile.type === "cistern") {
       drawCisternFixture(cx, cy, tile);
+    } else if (tile.isGear) {
+      drawGearBadge(x, y, tile);
     }
 
     // Subtle rotation hint badge on hovered rotatable tiles
@@ -702,6 +819,101 @@ const Game = (() => {
       ctx.fillText("↻", x + TILE_SIZE - 8, y + 6);
       ctx.restore();
     }
+  }
+
+  function drawBlockerFixture(cx, cy) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.22)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy - 22);
+    ctx.lineTo(cx + 22, cy + 22);
+    ctx.moveTo(cx + 22, cy - 22);
+    ctx.lineTo(cx - 22, cy + 22);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(15, 36, 62, 0.95)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+    ctx.beginPath();
+    ctx.roundRect(cx - 16, cy - 16, 32, 32, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGearWheel(cx, cy, tile) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tile.visualAngle);
+
+    const teeth = 12;
+    const outerR = 44;
+    const innerR = 35;
+
+    ctx.fillStyle = tile.gearDriven
+      ? "rgba(56, 189, 248, 0.16)"
+      : "rgba(125, 211, 252, 0.22)";
+    ctx.strokeStyle = tile.powered
+      ? "#bae6fd"
+      : tile.gearDriven
+        ? "#38bdf8"
+        : "#7dd3fc";
+    ctx.lineWidth = 1.6;
+
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = (i / teeth) * Math.PI * 2;
+      const a1 = ((i + 0.35) / teeth) * Math.PI * 2;
+      const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
+      const a3 = ((i + 0.85) / teeth) * Math.PI * 2;
+      if (i === 0) {
+        ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      } else {
+        ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      }
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGearBadge(x, y, tile) {
+    ctx.save();
+    ctx.fillStyle = tile.gearDriven ? "#93c5fd" : "#e0f7ff";
+    ctx.font = "bold 9px 'Segoe UI', sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(tile.gearDriven ? "DRIVEN" : "MASTER", x + 8, y + TILE_SIZE - 6);
+    ctx.restore();
+  }
+
+  function drawGearLinkages() {
+    tileList.forEach((tile) => {
+      if (!tile.linkedGear) return;
+      const x1 = gridOriginX + tile.col * (TILE_SIZE + TILE_GAP) + TILE_SIZE / 2;
+      const y1 = gridOriginY + tile.row * (TILE_SIZE + TILE_GAP) + TILE_SIZE;
+      const target = grid[tile.linkedGear.row]?.[tile.linkedGear.col];
+      if (!target) return;
+      const x2 = gridOriginX + target.col * (TILE_SIZE + TILE_GAP) + TILE_SIZE / 2;
+      const y2 = gridOriginY + target.row * (TILE_SIZE + TILE_GAP);
+
+      ctx.save();
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x1 - 10, y1 - 3);
+      ctx.lineTo(x1 - 10, y2 + 3);
+      ctx.moveTo(x1 + 10, y1 - 3);
+      ctx.lineTo(x1 + 10, y2 + 3);
+      ctx.stroke();
+      ctx.restore();
+    });
   }
 
   /**

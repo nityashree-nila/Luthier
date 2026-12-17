@@ -98,6 +98,37 @@ const AudioManager = (() => {
   }
 
   /**
+   * Dual interlocking gear ratchet tone when turning coupled gear mechanisms.
+   */
+  function playGearTurn() {
+    if (isMuted) return;
+    const ctx = ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [220, 330].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now + i * 0.04);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + i * 0.04 + 0.06);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(1100, now);
+
+      gain.gain.setValueAtTime(0.07, now + i * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.075);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.04);
+      osc.stop(now + i * 0.04 + 0.08);
+    });
+  }
+
+  /**
    * Low cryo-lock tone for sealed levels.
    */
   function playLocked() {
@@ -160,6 +191,7 @@ const AudioManager = (() => {
     playPluck,
     playClick,
     playRotate,
+    playGearTurn,
     playLocked,
     playStartChord,
     playVictoryMelody,
