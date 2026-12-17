@@ -3,89 +3,127 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Luthier Archimedes</title>
+  <title>Luthier Archimedes — Cryogenic Vault</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Decorative animated workshop background -->
-  <div class="workshop-bg" aria-hidden="true">
-    <div class="bg-grid"></div>
-    <div class="bg-glow bg-glow-left"></div>
-    <div class="bg-glow bg-glow-right"></div>
+  <!-- Futuristic Cryogenic Vault Background -->
+  <div class="cryo-bg" aria-hidden="true">
+    <div class="cryo-grid"></div>
+    <div class="ice-glow ice-glow-top"></div>
+    <div class="ice-glow ice-glow-left"></div>
+    <div class="ice-glow ice-glow-right"></div>
+    <div class="frost-vignette"></div>
 
-    <!-- Subtle decorative geometric & musical emblem -->
-    <svg class="bg-emblem" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="200" cy="200" r="165" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 8" />
-      <circle cx="200" cy="200" r="115" stroke="currentColor" stroke-width="1" />
-      <path d="M200 25 L200 375 M25 200 L375 200" stroke="currentColor" stroke-width="0.8" />
-      <!-- Golden ratio / violin scroll inspired curves -->
-      <path d="M200 75 C265 75, 295 140, 295 200 C295 265, 245 310, 185 310 C135 310, 105 270, 105 225 C105 185, 138 155, 175 155 C205 155, 225 178, 225 205 C225 225, 208 240, 190 240" stroke="currentColor" stroke-width="1.6" />
+    <!-- Rotating Cryo-Vault & Harmonic Seal Emblem -->
+    <svg class="vault-emblem" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="200" cy="200" r="176" stroke="currentColor" stroke-width="1.4" stroke-dasharray="10 8" />
+      <circle cx="200" cy="200" r="142" stroke="currentColor" stroke-width="1" />
+      <circle cx="200" cy="200" r="96" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 6" />
+      <!-- Vault radial lock lines -->
+      <path d="M200 18 L200 382 M18 200 L382 200 M71 71 L329 329 M329 71 L71 329" stroke="currentColor" stroke-width="0.7" />
+      <!-- Crystalline snowflake / geometric resonance diamond -->
+      <polygon points="200,52 246,154 348,200 246,246 200,348 154,246 52,200 154,154" stroke="currentColor" stroke-width="1.3" />
     </svg>
+
+    <!-- Ambient drifting ice particles -->
+    <div class="ice-particles">
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+      <span class="ice-shard"></span>
+    </div>
   </div>
 
-  <!-- Top utility bar (Audio toggle) -->
-  <header class="top-bar">
-    <button
-      id="audio-toggle-btn"
-      class="icon-btn"
-      type="button"
-      aria-label="Toggle sound"
-      aria-pressed="true"
-      title="Toggle Sound"
-    >
-      <span class="audio-icon" aria-hidden="true">🔊</span>
-      <span id="audio-label">Sound: On</span>
-    </button>
-  </header>
-
   <main class="app-container">
-    <!-- ==================== TITLE SCREEN ==================== -->
+    <!-- ==================== MAIN MENU SCREEN ==================== -->
     <section id="title-screen" class="screen active" aria-labelledby="game-title">
-      <div class="title-card">
+      <div class="vault-panel">
+        <div class="panel-corner corner-tl" aria-hidden="true"></div>
+        <div class="panel-corner corner-tr" aria-hidden="true"></div>
+        <div class="panel-corner corner-bl" aria-hidden="true"></div>
+        <div class="panel-corner corner-br" aria-hidden="true"></div>
+
         <div class="crest" aria-hidden="true">
-          <svg viewBox="0 0 80 80" width="64" height="64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="40" cy="40" r="36" stroke="#d4a656" stroke-width="2" />
-            <!-- Lute / Violin body silhouette -->
-            <path d="M40 14 C34 14 31 20 33 25 C35 30 26 34 26 44 C26 55 32 62 40 62 C48 62 54 55 54 44 C54 34 45 30 47 25 C49 20 46 14 40 14 Z" fill="#8b4a2b" stroke="#f0c97d" stroke-width="1.8" />
-            <!-- Sound hole & strings -->
-            <circle cx="40" cy="45" r="5" fill="#2c170d" stroke="#f0c97d" stroke-width="1.2" />
-            <line x1="38" y1="16" x2="38" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
-            <line x1="40" y1="16" x2="40" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
-            <line x1="42" y1="16" x2="42" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
+          <svg viewBox="0 0 88 88" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="44,4 78,24 78,64 44,84 10,64 10,24" stroke="#7dd3fc" stroke-width="2" fill="rgba(14, 165, 233, 0.12)" />
+            <circle cx="44" cy="44" r="24" stroke="#a5f3fc" stroke-width="1.3" stroke-dasharray="4 3" />
+            <!-- Cryo-Lute resonance core -->
+            <path d="M44 18 C39 18 37 24 39 29 C40 34 32 38 32 47 C32 57 37 64 44 64 C51 64 56 57 56 47 C56 38 48 34 49 29 C51 24 49 18 44 18 Z" fill="rgba(56, 189, 248, 0.25)" stroke="#e0f2fe" stroke-width="1.8" />
+            <circle cx="44" cy="48" r="4.5" fill="#082f49" stroke="#7dd3fc" stroke-width="1.4" />
+            <line x1="42" y1="20" x2="42" y2="60" stroke="#bae6fd" stroke-width="1" />
+            <line x1="44" y1="20" x2="44" y2="60" stroke="#e0f2fe" stroke-width="1" />
+            <line x1="46" y1="20" x2="46" y2="60" stroke="#bae6fd" stroke-width="1" />
           </svg>
         </div>
 
-        <p class="eyebrow">A Musical Physics &amp; Craftsmanship Game</p>
+        <p class="eyebrow">Cryo-Vault Sector 01 // Harmonic Lab</p>
         <h1 id="game-title" class="game-title">Luthier Archimedes</h1>
         <p class="subtitle">
-          Step into the master's workshop. Balance tension, geometry, and harmony
-          to craft extraordinary stringed instruments.
+          Enter the sub-zero acoustic vault. Tune crystalline strings, calibrate
+          harmonic resonance, and unlock frozen chambers.
         </p>
 
-        <div class="menu-actions">
-          <button id="start-btn" class="btn btn-primary" type="button">
+        <div class="selected-chamber-pill" id="selected-chamber-pill">
+          Selected: <strong id="selected-chamber-name">Chamber 01 — Cryo-Resonance Gate</strong>
+        </div>
+
+        <nav class="menu-actions" aria-label="Main Menu">
+          <button id="play-btn" class="btn btn-ice-primary" type="button">
             <span class="btn-icon" aria-hidden="true">▶</span>
-            Start Workshop
+            <span>Play</span>
           </button>
 
-          <button id="instructions-btn" class="btn btn-secondary" type="button">
-            <span class="btn-icon" aria-hidden="true">📜</span>
-            Instructions
+          <button id="level-select-btn" class="btn btn-ice-secondary" type="button">
+            <span class="btn-icon" aria-hidden="true">❖</span>
+            <span>Level Selection</span>
           </button>
-        </div>
+
+          <button id="instructions-btn" class="btn btn-ice-secondary" type="button">
+            <span class="btn-icon" aria-hidden="true">◈</span>
+            <span>Instructions</span>
+          </button>
+
+          <button
+            id="audio-toggle-btn"
+            class="btn btn-ice-utility"
+            type="button"
+            aria-label="Toggle sound"
+            aria-pressed="true"
+          >
+            <span class="audio-icon" aria-hidden="true">🔊</span>
+            <span id="audio-label">Sound: On</span>
+          </button>
+        </nav>
       </div>
     </section>
 
-    <!-- ==================== GAME SCREEN ==================== -->
-    <section id="game-screen" class="screen" aria-label="Game Workspace" hidden>
+    <!-- ==================== GAME WORKSPACE SCREEN ==================== -->
+    <section id="game-screen" class="screen" aria-label="Cryogenic Vault Workspace" hidden>
       <div class="game-hud">
-        <button id="back-to-menu-btn" class="btn btn-small" type="button">
+        <button id="back-to-menu-btn" class="btn btn-hud" type="button">
           ← Main Menu
         </button>
+
         <div class="hud-info">
-          <span id="level-badge" class="hud-badge">Level 1</span>
-          <h2 id="level-title" class="hud-title">The Master's Workbench</h2>
+          <span id="level-badge" class="hud-badge">Chamber 01</span>
+          <h2 id="level-title" class="hud-title">Cryo-Resonance Gate</h2>
         </div>
+
+        <button
+          id="hud-audio-btn"
+          class="btn btn-hud"
+          type="button"
+          aria-label="Toggle sound"
+          aria-pressed="true"
+        >
+          <span class="hud-audio-icon" aria-hidden="true">🔊</span>
+          <span id="hud-audio-label">Sound: On</span>
+        </button>
       </div>
 
       <div class="canvas-wrapper">
@@ -93,7 +131,7 @@
           Your browser does not support the HTML5 canvas element.
         </canvas>
         <p id="stage-hint" class="stage-hint">
-          Move your mouse or click on the strings to test the workshop resonance!
+          Click any crystalline string to test sub-zero vault resonance!
         </p>
       </div>
     </section>
@@ -110,7 +148,7 @@
   >
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="instructions-title">How to Play</h2>
+        <h2 id="instructions-title">Vault Protocol &amp; Instructions</h2>
         <button
           id="close-instructions-btn"
           class="close-btn"
@@ -123,44 +161,86 @@
 
       <div class="modal-body">
         <p class="modal-intro">
-          Welcome, apprentice! As <strong>Luthier Archimedes</strong>, you combine
-          classical mechanics with musical craft to build and tune instruments.
+          Welcome to the <strong>Cryogenic Vault</strong>, Initiate. Use precision
+          physics and acoustic harmony to stabilize each frozen chamber.
         </p>
 
         <ul class="instruction-list">
           <li>
-            <span class="step-num">1</span>
+            <span class="step-num">01</span>
             <div>
-              <strong>Observe the Blueprint:</strong> Each level presents an
-              instrument frame and target musical notes or ratios.
+              <strong>Inspect the Cryo-Blueprint:</strong> Each vault chamber
+              displays an acoustic frame and target resonant frequencies.
             </div>
           </li>
           <li>
-            <span class="step-num">2</span>
+            <span class="step-num">02</span>
             <div>
-              <strong>Adjust Bridges &amp; Tension:</strong> Position supports and
-              tune string tension to match the harmonic frequencies.
+              <strong>Calibrate Tension &amp; Nodes:</strong> Adjust string lengths
+              and bridges to match the required harmonic ratios.
             </div>
           </li>
           <li>
-            <span class="step-num">3</span>
+            <span class="step-num">03</span>
             <div>
-              <strong>Pluck &amp; Listen:</strong> Test your strings at any time to
-              hear how geometry shapes sound.
+              <strong>Pluck &amp; Unlock:</strong> Strike the frozen strings to test
+              resonance and unseal deeper vault sectors.
             </div>
           </li>
         </ul>
       </div>
 
       <div class="modal-footer">
-        <button id="modal-start-btn" class="btn btn-primary" type="button">
-          Got It, Let's Begin!
+        <button id="modal-play-btn" class="btn btn-ice-primary" type="button">
+          Enter Vault
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Scripts loaded in order with defer so index.html works both locally and on a server -->
+  <!-- ==================== LEVEL SELECTION MODAL ==================== -->
+  <div
+    id="level-select-modal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="level-select-title"
+    hidden
+  >
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h2 id="level-select-title">Select Vault Chamber</h2>
+        <button
+          id="close-level-select-btn"
+          class="close-btn"
+          type="button"
+          aria-label="Close level selection"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro">
+          Choose an active cryogenic chamber to calibrate. Sealed chambers will
+          open as future modules are constructed.
+        </p>
+
+        <div id="level-grid" class="level-grid" role="list">
+          <!-- Populated dynamically by game.js from level.js -->
+        </div>
+
+        <p id="level-select-feedback" class="level-feedback" aria-live="polite"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button id="launch-selected-btn" class="btn btn-ice-primary" type="button">
+          Launch Selected Chamber
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="audio.js" defer></script>
   <script src="level.js" defer></script>
   <script src="game.js" defer></script>

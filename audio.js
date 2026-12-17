@@ -1,7 +1,6 @@
 /**
  * audio.js
- * Manages sound effects and synthesized string tones using the Web Audio API.
- * No external audio files are needed, making it simple to extend and run offline.
+ * Synthesizes crystalline cryogenic-vault chimes and string tones via Web Audio API.
  */
 
 const AudioManager = (() => {
@@ -9,8 +8,7 @@ const AudioManager = (() => {
   let isMuted = false;
 
   /**
-   * Lazily initializes or resumes the AudioContext after a user interaction
-   * (required by modern browsers before playing audio).
+   * Lazily creates or resumes the browser AudioContext after user interaction.
    */
   function ensureContext() {
     if (!audioCtx) {
@@ -29,70 +27,93 @@ const AudioManager = (() => {
   }
 
   /**
-   * Plays a warm, plucked string sound at the given frequency (in Hz).
-   * @param {number} frequency - Note frequency in Hertz (e.g., 261.63 for C4).
-   * @param {number} duration - Length of the note in seconds.
+   * Plays a shimmering crystalline string pluck at the given frequency (Hz).
+   * @param {number} frequency
+   * @param {number} duration
    */
-  function playPluck(frequency = 329.63, duration = 0.9) {
+  function playPluck(frequency = 440, duration = 0.95) {
     if (isMuted) return;
     const ctx = ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
 
-    // Two oscillators give a richer, lute-like harmonic tone
     const fundamental = ctx.createOscillator();
-    const overtone = ctx.createOscillator();
+    const shimmer = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     const gainNode = ctx.createGain();
 
-    fundamental.type = "triangle";
+    fundamental.type = "sine";
     fundamental.frequency.setValueAtTime(frequency, now);
 
-    overtone.type = "sine";
-    overtone.frequency.setValueAtTime(frequency * 2, now);
+    // Subtle fifth/octave harmonic for icy crystalline resonance
+    shimmer.type = "triangle";
+    shimmer.frequency.setValueAtTime(frequency * 2, now);
 
-    // Gentle low-pass filter that softens the pluck over time
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2200, now);
-    filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+    filter.frequency.setValueAtTime(3400, now);
+    filter.frequency.exponentialRampToValueAtTime(750, now + duration);
 
-    // Quick attack, smooth natural decay
     gainNode.gain.setValueAtTime(0.001, now);
-    gainNode.gain.linearRampToValueAtTime(0.22, now + 0.015);
+    gainNode.gain.linearRampToValueAtTime(0.2, now + 0.012);
     gainNode.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     fundamental.connect(filter);
-    overtone.connect(filter);
+    shimmer.connect(filter);
     filter.connect(gainNode);
     gainNode.connect(ctx.destination);
 
     fundamental.start(now);
-    overtone.start(now);
+    shimmer.start(now);
     fundamental.stop(now + duration);
-    overtone.stop(now + duration);
+    shimmer.stop(now + duration);
   }
 
   /**
-   * Plays a soft UI chime when buttons are pressed.
+   * Crisp icy UI click chime.
    */
   function playClick() {
-    playPluck(523.25, 0.25); // C5
+    playPluck(659.25, 0.22); // E5
   }
 
   /**
-   * Plays an uplifting three-note arpeggio when entering the workshop.
+   * Subtle low cryo-lock tone when clicking a sealed chamber.
+   */
+  function playLocked() {
+    if (isMuted) return;
+    const ctx = ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(125, now + 0.18);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  /**
+   * Ascending cryogenic vault activation chord.
    */
   function playStartChord() {
     if (isMuted) return;
-    const notes = [261.63, 329.63, 392.0]; // C4, E4, G4
-    notes.forEach((freq, index) => {
-      setTimeout(() => playPluck(freq, 0.75), index * 90);
+    const notes = [329.63, 493.88, 659.25, 783.99]; // E4, B4, E5, G5
+    notes.forEach((freq, idx) => {
+      setTimeout(() => playPluck(freq, 0.8), idx * 75);
     });
   }
 
   /**
-   * Toggles mute state and returns the new muted boolean.
+   * Toggles mute state and returns the new boolean.
    * @returns {boolean}
    */
   function toggleMute() {
@@ -110,6 +131,7 @@ const AudioManager = (() => {
   return {
     playPluck,
     playClick,
+    playLocked,
     playStartChord,
     toggleMute,
     getMuted,

@@ -1,83 +1,212 @@
 /**
  * game.js
- * Main controller for Luthier Archimedes.
- * Handles screen transitions, modal controls, audio toggle, and the canvas stage.
+ * Main controller for Luthier Archimedes (Cryogenic Vault Edition).
+ * Connects Play, Level Selection, Instructions, Sound buttons, and canvas preview.
  */
 
 const Game = (() => {
-  // DOM Elements
+  // Screens
   const titleScreen = document.getElementById("title-screen");
   const gameScreen = document.getElementById("game-screen");
 
-  const startBtn = document.getElementById("start-btn");
+  // Main menu buttons
+  const playBtn = document.getElementById("play-btn");
+  const levelSelectBtn = document.getElementById("level-select-btn");
   const instructionsBtn = document.getElementById("instructions-btn");
-  const backToMenuBtn = document.getElementById("back-to-menu-btn");
-
-  const instructionsModal = document.getElementById("instructions-modal");
-  const closeInstructionsBtn = document.getElementById("close-instructions-btn");
-  const modalStartBtn = document.getElementById("modal-start-btn");
-
   const audioToggleBtn = document.getElementById("audio-toggle-btn");
   const audioLabel = document.getElementById("audio-label");
   const audioIcon = audioToggleBtn.querySelector(".audio-icon");
 
+  const selectedChamberName = document.getElementById("selected-chamber-name");
+
+  // HUD elements
+  const backToMenuBtn = document.getElementById("back-to-menu-btn");
+  const hudAudioBtn = document.getElementById("hud-audio-btn");
+  const hudAudioLabel = document.getElementById("hud-audio-label");
+  const hudAudioIcon = hudAudioBtn.querySelector(".hud-audio-icon");
   const levelBadge = document.getElementById("level-badge");
   const levelTitle = document.getElementById("level-title");
   const stageHint = document.getElementById("stage-hint");
 
+  // Instructions modal
+  const instructionsModal = document.getElementById("instructions-modal");
+  const closeInstructionsBtn = document.getElementById("close-instructions-btn");
+  const modalPlayBtn = document.getElementById("modal-play-btn");
+
+  // Level selection modal
+  const levelSelectModal = document.getElementById("level-select-modal");
+  const closeLevelSelectBtn = document.getElementById("close-level-select-btn");
+  const levelGrid = document.getElementById("level-grid");
+  const levelSelectFeedback = document.getElementById("level-select-feedback");
+  const launchSelectedBtn = document.getElementById("launch-selected-btn");
+
+  // Canvas
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
-  // Game state
   let isPlaying = false;
   let animationFrameId = null;
   let stringStates = [];
+  let lastTriggerBtn = null;
 
   /**
-   * Initializes event listeners when the page loads.
+   * Initializes UI event listeners and renders initial chamber state.
    */
   function init() {
-    startBtn.addEventListener("click", startGame);
+    playBtn.addEventListener("click", startGame);
+    levelSelectBtn.addEventListener("click", openLevelSelect);
     instructionsBtn.addEventListener("click", openInstructions);
-    closeInstructionsBtn.addEventListener("click", closeInstructions);
-    modalStartBtn.addEventListener("click", () => {
-      closeInstructions();
+    audioToggleBtn.addEventListener("click", handleAudioToggle);
+
+    backToMenuBtn.addEventListener("click", returnToMenu);
+    hudAudioBtn.addEventListener("click", handleAudioToggle);
+
+    closeInstructionsBtn.addEventListener("click", () => closeModal(instructionsModal));
+    modalPlayBtn.addEventListener("click", () => {
+      closeModal(instructionsModal, false);
       startGame();
     });
 
-    backToMenuBtn.addEventListener("click", returnToMenu);
-    audioToggleBtn.addEventListener("click", handleAudioToggle);
-
-    // Close instructions modal when clicking outside the card or pressing Escape
-    instructionsModal.addEventListener("click", (event) => {
-      if (event.target === instructionsModal) {
-        closeInstructions();
-      }
+    closeLevelSelectBtn.addEventListener("click", () => closeModal(levelSelectModal));
+    launchSelectedBtn.addEventListener("click", () => {
+      closeModal(levelSelectModal, false);
+      startGame();
     });
 
+    // Backdrop click closes open modals
+    [instructionsModal, levelSelectModal].forEach((modal) => {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+    });
+
+    // Escape key closes whichever modal is open
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !instructionsModal.hidden) {
-        closeInstructions();
-      }
+      if (event.key !== "Escape") return;
+      if (!instructionsModal.hidden) closeModal(instructionsModal);
+      if (!levelSelectModal.hidden) closeModal(levelSelectModal);
     });
 
-    // Interactive string plucking on the starter workbench canvas
     canvas.addEventListener("click", handleCanvasClick);
+
+    updateSelectedChamberBanner();
+    syncAudioButtons(AudioManager.getMuted());
   }
 
   /**
-   * Transitions from the Title Screen to the Game Workspace.
+   * Updates the selected chamber indicator on the main menu.
+   */
+  function updateSelectedChamberBanner() {
+    const level = LevelManager.getCurrentLevel();
+    selectedChamberName.textContent = `${level.badge} — ${level.title}`;
+  }
+
+  /**
+   * Populates the Level Selection grid from LevelManager.
+   */
+  function renderLevelGrid() {
+    const levels = LevelManager.getAllLevels();
+    const activeIndex = LevelManager.getSelectedIndex();
+    levelGrid.innerHTML = "";
+    levelSelectFeedback.textContent = "";
+
+    levels.forEach((level, index) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      if (!level.unlocked) card.classList.add("locked");
+      if (index === activeIndex) card.classList.add("selected");
+      card.setAttribute("role", "listitem");
+
+      const statusText = !level.unlocked
+        ? "Cryo-Sealed"
+        : index === activeIndex
+          ? "Selected"
+          : "Unlocked";
+
+      card.innerHTML = `
+        <div class="level-card-top">
+          <span>${level.badge}</span>
+          <span class="level-status">${statusText}</span>
+        </div>
+        <div class="level-card-title">${level.title}</div>
+        <p class="level-card-desc">${level.description}</p>
+      `;
+
+      card.addEventListener("click", () => {
+        if (!level.unlocked) {
+          AudioManager.playLocked();
+          levelSelectFeedback.textContent = `${level.badge} is currently cryo-sealed (coming in future updates).`;
+          return;
+        }
+
+        AudioManager.playClick();
+        LevelManager.selectLevel(index);
+        updateSelectedChamberBanner();
+        renderLevelGrid();
+        levelSelectFeedback.textContent = `${level.badge}: ${level.title} ready for calibration.`;
+      });
+
+      levelGrid.appendChild(card);
+    });
+  }
+
+  function openInstructions() {
+    AudioManager.playClick();
+    lastTriggerBtn = instructionsBtn;
+    instructionsModal.hidden = false;
+    closeInstructionsBtn.focus();
+  }
+
+  function openLevelSelect() {
+    AudioManager.playClick();
+    lastTriggerBtn = levelSelectBtn;
+    renderLevelGrid();
+    levelSelectModal.hidden = false;
+    closeLevelSelectBtn.focus();
+  }
+
+  function closeModal(modal, playSound = true) {
+    if (playSound) AudioManager.playClick();
+    modal.hidden = true;
+    if (lastTriggerBtn) {
+      lastTriggerBtn.focus();
+      lastTriggerBtn = null;
+    }
+  }
+
+  function handleAudioToggle() {
+    const muted = AudioManager.toggleMute();
+    syncAudioButtons(muted);
+  }
+
+  function syncAudioButtons(muted) {
+    const icon = muted ? "🔇" : "🔊";
+    const label = muted ? "Sound: Off" : "Sound: On";
+    const pressed = String(!muted);
+
+    audioToggleBtn.setAttribute("aria-pressed", pressed);
+    audioIcon.textContent = icon;
+    audioLabel.textContent = label;
+
+    hudAudioBtn.setAttribute("aria-pressed", pressed);
+    hudAudioIcon.textContent = icon;
+    hudAudioLabel.textContent = label;
+  }
+
+  /**
+   * Launches the selected cryogenic chamber workspace.
    */
   function startGame() {
     AudioManager.playStartChord();
-    LevelManager.reset();
-
     const level = LevelManager.getCurrentLevel();
+
     levelBadge.textContent = level.badge;
     levelTitle.textContent = level.title;
     stageHint.textContent = level.hint;
 
-    // Prepare string vibration amplitudes for the preview canvas
     stringStates = level.strings.map((str, idx) => ({
       ...str,
       y: 175 + idx * 58,
@@ -96,7 +225,7 @@ const Game = (() => {
   }
 
   /**
-   * Returns from the Game Workspace back to the Title Screen.
+   * Returns to the Main Menu screen.
    */
   function returnToMenu() {
     AudioManager.playClick();
@@ -112,30 +241,9 @@ const Game = (() => {
 
     titleScreen.hidden = false;
     titleScreen.classList.add("active");
+    playBtn.focus();
   }
 
-  function openInstructions() {
-    AudioManager.playClick();
-    instructionsModal.hidden = false;
-    closeInstructionsBtn.focus();
-  }
-
-  function closeInstructions() {
-    AudioManager.playClick();
-    instructionsModal.hidden = true;
-    instructionsBtn.focus();
-  }
-
-  function handleAudioToggle() {
-    const muted = AudioManager.toggleMute();
-    audioToggleBtn.setAttribute("aria-pressed", String(!muted));
-    audioIcon.textContent = muted ? "🔇" : "🔊";
-    audioLabel.textContent = muted ? "Sound: Off" : "Sound: On";
-  }
-
-  /**
-   * Checks if the player clicked near one of the workbench strings and plucks it.
-   */
   function handleCanvasClick(event) {
     if (!isPlaying) return;
 
@@ -152,80 +260,85 @@ const Game = (() => {
     });
   }
 
-  /**
-   * Main animation loop for the starter workbench canvas.
-   */
   function startRenderLoop() {
     function frame() {
       if (!isPlaying) return;
-      drawWorkbench();
+      drawCryoVaultCanvas();
       animationFrameId = requestAnimationFrame(frame);
     }
     frame();
   }
 
   /**
-   * Draws a warm luthier soundboard preview with interactive vibrating strings.
+   * Renders the glowing blue ice resonance deck for the active chamber preview.
    */
-  function drawWorkbench() {
+  function drawCryoVaultCanvas() {
     const w = canvas.width;
     const h = canvas.height;
 
-    // Wooden workbench background
-    const woodGrad = ctx.createLinearGradient(0, 0, 0, h);
-    woodGrad.addColorStop(0, "#2f1b10");
-    woodGrad.addColorStop(0.5, "#3d2315");
-    woodGrad.addColorStop(1, "#24140c");
-    ctx.fillStyle = woodGrad;
+    // Deep cryogenic chamber backdrop
+    const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 480);
+    bgGrad.addColorStop(0, "#0b2747");
+    bgGrad.addColorStop(0.6, "#06162b");
+    bgGrad.addColorStop(1, "#020a14");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle blueprint / geometry circles behind the soundboard
+    // Subtle holographic cryo circles
     ctx.save();
-    ctx.strokeStyle = "rgba(212, 166, 86, 0.14)";
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.16)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 175, 0, Math.PI * 2);
+    ctx.arc(w / 2, h / 2, 185, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 110, 0, Math.PI * 2);
+    ctx.arc(w / 2, h / 2, 118, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
-    // Soundboard body
-    const boardX = 110;
-    const boardY = 120;
-    const boardW = w - 220;
-    const boardH = 290;
+    // Frosted glass acoustic deck
+    const deckX = 110;
+    const deckY = 120;
+    const deckW = w - 220;
+    const deckH = 290;
 
-    ctx.fillStyle = "#6e3b1f";
-    ctx.strokeStyle = "#d4a656";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(boardX, boardY, boardW, boardH, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    // Central rosette sound hole
-    ctx.fillStyle = "#1b0e08";
-    ctx.strokeStyle = "#f2cb7c";
+    ctx.save();
+    ctx.shadowColor = "rgba(56, 189, 248, 0.35)";
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = "rgba(10, 34, 62, 0.78)";
+    ctx.strokeStyle = "#38bdf8";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(w / 2, boardY + boardH / 2, 58, 0, Math.PI * 2);
+    ctx.roundRect(deckX, deckY, deckW, deckH, 24);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
 
-    // Left nut and right bridge
-    const leftX = boardX + 42;
-    const rightX = boardX + boardW - 42;
+    // Central cryo-core aperture
+    ctx.save();
+    ctx.shadowColor = "rgba(125, 211, 252, 0.55)";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#031121";
+    ctx.strokeStyle = "#bae6fd";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w / 2, deckY + deckH / 2, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = "#e8d2a6";
-    ctx.fillRect(leftX - 5, boardY + 28, 10, boardH - 56);
-    ctx.fillRect(rightX - 5, boardY + 28, 10, boardH - 56);
+    // Left and right cryo-titanium bridges
+    const leftX = deckX + 44;
+    const rightX = deckX + deckW - 44;
 
-    // Draw each interactive string
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillRect(leftX - 5, deckY + 28, 10, deckH - 56);
+    ctx.fillRect(rightX - 5, deckY + 28, 10, deckH - 56);
+
+    // Draw glowing blue ice strings
     stringStates.forEach((str) => {
       if (str.vibration > 0.1) {
-        str.phase += 0.55;
+        str.phase += 0.58;
         str.vibration *= 0.93;
       } else {
         str.vibration = 0;
@@ -233,26 +346,28 @@ const Game = (() => {
 
       const offset = Math.sin(str.phase) * str.vibration;
 
+      ctx.save();
+      ctx.shadowColor = str.color;
+      ctx.shadowBlur = str.vibration > 0.5 ? 18 : 10;
       ctx.strokeStyle = str.color;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(leftX, str.y);
       ctx.quadraticCurveTo(w / 2, str.y + offset, rightX, str.y);
       ctx.stroke();
+      ctx.restore();
 
-      // Note label beside the nut
-      ctx.fillStyle = "#f8eedc";
-      ctx.font = "bold 14px Georgia, serif";
+      ctx.fillStyle = "#e0f7ff";
+      ctx.font = "bold 14px 'Segoe UI', sans-serif";
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillText(str.label, leftX - 16, str.y);
     });
 
-    // Friendly header note inside the canvas
-    ctx.fillStyle = "rgba(248, 238, 220, 0.85)";
+    ctx.fillStyle = "rgba(186, 230, 253, 0.88)";
     ctx.font = "16px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Levels coming soon — test the workshop strings below!", w / 2, 66);
+    ctx.fillText("Cryo-Vault Calibration Deck — Pluck the glowing ice strings!", w / 2, 66);
   }
 
   return { init };

@@ -1,35 +1,37 @@
 /* ==========================================================================
-   Luthier Archimedes - Stylesheet
-   Warm workshop palette, responsive layout, and beginner-friendly structure.
+   Luthier Archimedes — Futuristic Cryogenic Vault Stylesheet
+   Glowing blue ice effects, frosted glass vault panels, and responsive UI.
    ========================================================================== */
 
 :root {
-  /* Color Palette */
-  --bg-deep: #1a100a;
-  --bg-wood: #2a1810;
-  --bg-wood-light: #3e2417;
-  --panel-bg: rgba(38, 22, 14, 0.9);
-  --panel-border: rgba(212, 166, 86, 0.35);
+  /* Cryogenic Palette */
+  --bg-abyss: #020812;
+  --bg-vault: #061426;
+  --bg-chamber: #0a223e;
 
-  --gold: #d4a656;
-  --gold-bright: #f2cb7c;
-  --gold-dark: #9c722c;
+  --ice-core: #e0f7ff;
+  --ice-bright: #7dd3fc;
+  --ice-cyan: #38bdf8;
+  --ice-deep: #0284c7;
+  --ice-dark: #075985;
 
-  --text-main: #f8eedc;
-  --text-muted: #cbb99e;
-  --text-dark: #23140b;
+  --panel-bg: rgba(7, 22, 42, 0.78);
+  --panel-border: rgba(125, 211, 252, 0.35);
+  --glow-blue: rgba(56, 189, 248, 0.45);
+  --glow-strong: rgba(125, 211, 252, 0.75);
 
-  /* Shadows & Radii */
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --text-main: #ecfeff;
+  --text-muted: #93c5fd;
+  --text-dim: #64748b;
+
   --radius-lg: 20px;
   --radius-md: 12px;
 
-  /* Typography */
-  --font-display: Georgia, "Times New Roman", serif;
+  --font-display: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
   --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-/* Reset & Base Styles */
+/* Reset */
 *,
 *::before,
 *::after {
@@ -46,23 +48,22 @@ body {
 body {
   font-family: var(--font-body);
   color: var(--text-main);
-  background: radial-gradient(circle at 50% 30%, var(--bg-wood-light) 0%, var(--bg-wood) 48%, var(--bg-deep) 100%);
+  background: radial-gradient(circle at 50% 25%, var(--bg-chamber) 0%, var(--bg-vault) 50%, var(--bg-abyss) 100%);
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
-/* Hidden attribute helper */
 [hidden] {
   display: none !important;
 }
 
 /* ==========================================================================
-   Workshop Background Layers
+   Cryogenic Vault Background & Glowing Ice Effects
    ========================================================================== */
 
-.workshop-bg {
+.cryo-bg {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -70,51 +71,100 @@ body {
   overflow: hidden;
 }
 
-/* Subtle drafting / blueprint grid */
-.bg-grid {
+/* Sci-fi holographic cryo grid */
+.cryo-grid {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(212, 166, 86, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(212, 166, 86, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
+    linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(circle at 50% 50%, black 35%, transparent 90%);
 }
 
-/* Warm lantern glow spots */
-.bg-glow {
+/* Glowing blue ice ambient energy */
+.ice-glow {
   position: absolute;
-  width: 520px;
-  height: 520px;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.35;
+  filter: blur(95px);
+  opacity: 0.45;
+  animation: pulseGlow 7s ease-in-out infinite alternate;
 }
 
-.bg-glow-left {
-  top: -140px;
-  left: -120px;
-  background: #c87a28;
+.ice-glow-top {
+  top: -180px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 620px;
+  height: 360px;
+  background: radial-gradient(circle, #38bdf8, #0369a1);
 }
 
-.bg-glow-right {
-  bottom: -160px;
-  right: -120px;
-  background: #8c4119;
+.ice-glow-left {
+  bottom: -140px;
+  left: -140px;
+  width: 460px;
+  height: 460px;
+  background: #0ea5e9;
+  animation-delay: -2.5s;
 }
 
-/* Rotating Archimedes geometric emblem */
-.bg-emblem {
+.ice-glow-right {
+  bottom: -140px;
+  right: -140px;
+  width: 460px;
+  height: 460px;
+  background: #22d3ee;
+  animation-delay: -4.5s;
+}
+
+@keyframes pulseGlow {
+  from {
+    opacity: 0.32;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0.56;
+    transform: scale(1.06);
+  }
+}
+
+.ice-glow-top {
+  animation-name: pulseTopGlow;
+}
+
+@keyframes pulseTopGlow {
+  from {
+    opacity: 0.35;
+    transform: translateX(-50%) scale(0.96);
+  }
+  to {
+    opacity: 0.58;
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+
+/* Frosted border vignette */
+.frost-vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 110px rgba(56, 189, 248, 0.2), inset 0 0 28px rgba(186, 230, 253, 0.12);
+}
+
+/* Rotating vault emblem */
+.vault-emblem {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(78vw, 620px);
-  height: min(78vw, 620px);
-  color: rgba(242, 203, 124, 0.11);
+  width: min(82vw, 660px);
+  height: min(82vw, 660px);
+  color: rgba(125, 211, 252, 0.14);
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.25));
   transform: translate(-50%, -50%);
-  animation: slowSpin 90s linear infinite;
+  animation: slowRotate 80s linear infinite;
 }
 
-@keyframes slowSpin {
+@keyframes slowRotate {
   from {
     transform: translate(-50%, -50%) rotate(0deg);
   }
@@ -123,42 +173,53 @@ body {
   }
 }
 
+/* Floating ice crystals */
+.ice-particles {
+  position: absolute;
+  inset: 0;
+}
+
+.ice-shard {
+  position: absolute;
+  bottom: -20px;
+  width: 6px;
+  height: 6px;
+  background: #bae6fd;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px #38bdf8, 0 0 22px #7dd3fc;
+  opacity: 0;
+  animation: floatIce 12s linear infinite;
+}
+
+.ice-shard:nth-child(1) { left: 10%; animation-duration: 11s; animation-delay: 0s; }
+.ice-shard:nth-child(2) { left: 22%; animation-duration: 14s; animation-delay: 2s; width: 4px; height: 4px; }
+.ice-shard:nth-child(3) { left: 36%; animation-duration: 10s; animation-delay: 4s; }
+.ice-shard:nth-child(4) { left: 50%; animation-duration: 15s; animation-delay: 1s; width: 7px; height: 7px; }
+.ice-shard:nth-child(5) { left: 64%; animation-duration: 12s; animation-delay: 5s; }
+.ice-shard:nth-child(6) { left: 75%; animation-duration: 13s; animation-delay: 3s; width: 5px; height: 5px; }
+.ice-shard:nth-child(7) { left: 86%; animation-duration: 11s; animation-delay: 6s; }
+.ice-shard:nth-child(8) { left: 93%; animation-duration: 16s; animation-delay: 2.5s; width: 4px; height: 4px; }
+
+@keyframes floatIce {
+  0% {
+    transform: translateY(0) rotate(45deg) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-105vh) rotate(225deg) scale(1.1);
+    opacity: 0;
+  }
+}
+
 /* ==========================================================================
-   Top Bar & Utility Controls
-   ========================================================================== */
-
-.top-bar {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  justify-content: flex-end;
-  padding: 18px 24px 0;
-}
-
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  font-family: var(--font-body);
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-main);
-  background: rgba(38, 22, 14, 0.78);
-  border: 1px solid var(--panel-border);
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-}
-
-.icon-btn:hover {
-  transform: translateY(-1px);
-  border-color: var(--gold-bright);
-  background: rgba(62, 36, 23, 0.92);
-}
-
-/* ==========================================================================
-   Main Layout & Screens
+   Main Container & Screens
    ========================================================================== */
 
 .app-container {
@@ -168,7 +229,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 24px 18px;
 }
 
 .screen {
@@ -183,7 +244,7 @@ body {
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -192,138 +253,217 @@ body {
 }
 
 /* ==========================================================================
-   Title Screen Card
+   Main Menu Vault Panel
    ========================================================================== */
 
-.title-card {
+.vault-panel {
+  position: relative;
   width: 100%;
   max-width: 560px;
-  padding: 44px 36px 40px;
+  padding: 40px 34px 36px;
   text-align: center;
-  background: var(--panel-bg);
+  background: linear-gradient(160deg, rgba(11, 34, 62, 0.84) 0%, rgba(5, 17, 34, 0.92) 100%);
   border: 1.5px solid var(--panel-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(8px);
+  box-shadow:
+    0 0 36px rgba(56, 189, 248, 0.22),
+    inset 0 1px 0 rgba(224, 247, 255, 0.25),
+    0 24px 60px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
 }
+
+/* Glowing metallic-ice corner brackets */
+.panel-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--ice-bright);
+  border-style: solid;
+  filter: drop-shadow(0 0 6px var(--ice-cyan));
+}
+
+.corner-tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; border-top-left-radius: 6px; }
+.corner-tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; border-top-right-radius: 6px; }
+.corner-bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; border-bottom-left-radius: 6px; }
+.corner-br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; border-bottom-right-radius: 6px; }
 
 .crest {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.65));
 }
 
 .eyebrow {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gold);
-  margin-bottom: 10px;
+  color: var(--ice-bright);
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+  margin-bottom: 8px;
 }
 
 .game-title {
   font-family: var(--font-display);
-  font-size: clamp(2.1rem, 5vw, 3.1rem);
-  font-weight: 700;
+  font-size: clamp(2.1rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
   line-height: 1.15;
-  color: var(--text-main);
-  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.55);
-  margin-bottom: 14px;
+  background: linear-gradient(180deg, #ffffff 10%, #bae6fd 58%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.45));
+  margin-bottom: 12px;
 }
 
 .subtitle {
-  font-size: 1rem;
-  line-height: 1.6;
+  font-size: 0.98rem;
+  line-height: 1.55;
   color: var(--text-muted);
   max-width: 440px;
-  margin: 0 auto 30px;
+  margin: 0 auto 18px;
+}
+
+.selected-chamber-pill {
+  display: inline-block;
+  padding: 6px 14px;
+  margin-bottom: 24px;
+  font-size: 0.84rem;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 999px;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.16);
+}
+
+.selected-chamber-pill strong {
+  color: var(--ice-core);
 }
 
 /* ==========================================================================
-   Buttons
+   Main Menu Buttons (Play, Level Selection, Instructions, Sound)
    ========================================================================== */
 
 .menu-actions {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-width: 300px;
+  gap: 13px;
+  max-width: 310px;
   margin: 0 auto;
 }
 
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 14px 24px;
+  padding: 13px 22px;
   font-family: var(--font-body);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
+  letter-spacing: 0.03em;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .btn:focus-visible,
-.icon-btn:focus-visible,
-.close-btn:focus-visible {
-  outline: 2px solid var(--gold-bright);
+.close-btn:focus-visible,
+.level-card:focus-visible {
+  outline: 2px solid var(--ice-core);
   outline-offset: 3px;
 }
 
-.btn-primary {
-  color: var(--text-dark);
-  background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 100%);
-  border-color: #f7deb0;
-  box-shadow: 0 6px 0 var(--gold-dark), 0 12px 24px rgba(0, 0, 0, 0.4);
+/* Primary Glowing Ice Play Button */
+.btn-ice-primary {
+  color: #031526;
+  background: linear-gradient(180deg, #e0f7ff 0%, #7dd3fc 45%, #38bdf8 100%);
+  border-color: #e0f2fe;
+  box-shadow:
+    0 0 22px rgba(56, 189, 248, 0.6),
+    inset 0 2px 4px rgba(255, 255, 255, 0.85),
+    0 5px 0 #0284c7;
 }
 
-.btn-primary:hover {
+.btn-ice-primary:hover {
   transform: translateY(-2px);
-  filter: brightness(1.05);
+  box-shadow:
+    0 0 32px rgba(125, 211, 252, 0.85),
+    inset 0 2px 6px rgba(255, 255, 255, 0.95),
+    0 7px 0 #0284c7;
 }
 
-.btn-primary:active {
+.btn-ice-primary:active {
   transform: translateY(3px);
-  box-shadow: 0 2px 0 var(--gold-dark), 0 6px 12px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 0 18px rgba(56, 189, 248, 0.55),
+    0 2px 0 #0284c7;
 }
 
-.btn-secondary {
-  color: var(--text-main);
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--panel-border);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+/* Frosted Glass Secondary Buttons */
+.btn-ice-secondary {
+  color: var(--ice-core);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.16) 0%, rgba(14, 116, 144, 0.2) 100%);
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow:
+    0 0 14px rgba(56, 189, 248, 0.18),
+    inset 0 1px 0 rgba(224, 247, 255, 0.22);
 }
 
-.btn-secondary:hover {
+.btn-ice-secondary:hover {
   transform: translateY(-2px);
-  background: rgba(212, 166, 86, 0.14);
-  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(2, 132, 199, 0.3) 100%);
+  border-color: var(--ice-bright);
+  box-shadow:
+    0 0 24px rgba(56, 189, 248, 0.42),
+    inset 0 1px 0 rgba(224, 247, 255, 0.35);
 }
 
-.btn-secondary:active {
+.btn-ice-secondary:active {
   transform: translateY(1px);
 }
 
-.btn-small {
-  padding: 9px 16px;
-  font-size: 0.9rem;
-  color: var(--text-main);
-  background: rgba(38, 22, 14, 0.85);
-  border-color: var(--panel-border);
+/* Sound Toggle Button in Menu */
+.btn-ice-utility {
+  color: #bae6fd;
+  background: rgba(6, 20, 38, 0.72);
+  border-color: rgba(56, 189, 248, 0.3);
+  font-size: 0.95rem;
 }
 
-.btn-small:hover {
-  border-color: var(--gold-bright);
+.btn-ice-utility:hover {
+  transform: translateY(-1px);
+  border-color: var(--ice-bright);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+.btn-ice-utility[aria-pressed="false"] {
+  color: var(--text-dim);
+  border-color: rgba(100, 116, 139, 0.35);
+}
+
+/* HUD Buttons */
+.btn-hud {
+  padding: 9px 15px;
+  font-size: 0.88rem;
+  color: var(--ice-core);
+  background: rgba(7, 22, 42, 0.85);
+  border-color: var(--panel-border);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.16);
+}
+
+.btn-hud:hover {
+  border-color: var(--ice-bright);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
 }
 
 /* ==========================================================================
-   Game Screen & Canvas Area
+   Game Workspace Screen
    ========================================================================== */
 
 #game-screen {
@@ -348,19 +488,20 @@ body {
 
 .hud-badge {
   padding: 5px 12px;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-dark);
-  background: var(--gold);
+  color: #031526;
+  background: linear-gradient(180deg, #bae6fd, #38bdf8);
   border-radius: 999px;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
 }
 
 .hud-title {
   font-family: var(--font-display);
-  font-size: 1.35rem;
-  color: var(--text-main);
+  font-size: 1.25rem;
+  color: var(--ice-core);
 }
 
 .canvas-wrapper {
@@ -369,7 +510,7 @@ body {
   background: var(--panel-bg);
   border: 1.5px solid var(--panel-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 0 30px rgba(56, 189, 248, 0.2), 0 24px 60px rgba(0, 0, 0, 0.72);
   text-align: center;
 }
 
@@ -378,7 +519,7 @@ body {
   width: 100%;
   height: auto;
   border-radius: var(--radius-md);
-  background: #23140c;
+  background: #04101e;
   cursor: pointer;
 }
 
@@ -389,43 +530,48 @@ body {
 }
 
 /* ==========================================================================
-   Instructions Modal
+   Modals (Instructions & Level Selection)
    ========================================================================== */
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(12, 7, 4, 0.78);
-  backdrop-filter: blur(5px);
+  background: rgba(2, 8, 18, 0.8);
+  backdrop-filter: blur(7px);
   animation: fadeIn 0.2s ease;
 }
 
 .modal-card {
   width: 100%;
   max-width: 520px;
-  padding: 28px;
-  background: #2b1910;
-  border: 1.5px solid var(--gold);
+  padding: 26px;
+  background: linear-gradient(165deg, rgba(10, 32, 58, 0.96), rgba(4, 15, 30, 0.98));
+  border: 1.5px solid var(--ice-cyan);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.3), 0 24px 60px rgba(0, 0, 0, 0.8);
+}
+
+.modal-card-wide {
+  max-width: 640px;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .modal-header h2 {
   font-family: var(--font-display);
-  font-size: 1.65rem;
-  color: var(--gold-bright);
+  font-size: 1.48rem;
+  color: var(--ice-core);
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
 }
 
 .close-btn {
@@ -434,33 +580,35 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(56, 189, 248, 0.1);
   border: 1px solid var(--panel-border);
   border-radius: 50%;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .close-btn:hover {
-  color: var(--text-main);
-  border-color: var(--gold-bright);
+  color: var(--ice-core);
+  border-color: var(--ice-bright);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
 }
 
 .modal-intro {
-  font-size: 0.98rem;
+  font-size: 0.95rem;
   line-height: 1.55;
   color: var(--text-muted);
   margin-bottom: 18px;
 }
 
+/* Instructions list */
 .instruction-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 22px;
 }
 
 .instruction-list li {
@@ -468,26 +616,110 @@ body {
   align-items: flex-start;
   gap: 14px;
   padding: 12px 14px;
-  background: rgba(20, 11, 7, 0.55);
-  border: 1px solid rgba(212, 166, 86, 0.2);
+  background: rgba(3, 14, 28, 0.68);
+  border: 1px solid rgba(125, 211, 252, 0.22);
   border-radius: var(--radius-md);
-  font-size: 0.94rem;
+  font-size: 0.93rem;
   line-height: 1.45;
   color: var(--text-main);
 }
 
 .step-num {
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
+  padding: 4px 8px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: #031526;
+  background: linear-gradient(180deg, #bae6fd, #38bdf8);
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+/* Level Selection Grid */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  font-family: var(--font-body);
+  color: var(--text-main);
+  background: rgba(6, 22, 42, 0.78);
+  border: 1.5px solid rgba(125, 211, 252, 0.28);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.level-card:hover:not(.locked) {
+  transform: translateY(-2px);
+  border-color: var(--ice-bright);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.32);
+}
+
+.level-card.selected {
+  background: rgba(14, 165, 233, 0.2);
+  border-color: var(--ice-core);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+}
+
+.level-card.locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+  border-color: rgba(100, 116, 139, 0.3);
+}
+
+.level-card-top {
+  width: 100%;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
   font-weight: 700;
-  font-size: 0.9rem;
-  color: var(--text-dark);
-  background: var(--gold);
-  border-radius: 50%;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ice-bright);
+}
+
+.level-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--ice-core);
+}
+
+.level-card.locked .level-status {
+  background: rgba(100, 116, 139, 0.25);
+  color: #cbd5e1;
+}
+
+.level-card-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ice-core);
+}
+
+.level-card-desc {
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.level-feedback {
+  min-height: 20px;
+  margin-bottom: 14px;
+  font-size: 0.88rem;
+  color: #7dd3fc;
 }
 
 .modal-footer {
@@ -500,12 +732,12 @@ body {
    ========================================================================== */
 
 @media (max-width: 540px) {
-  .title-card {
-    padding: 32px 22px 28px;
+  .vault-panel {
+    padding: 32px 20px 28px;
   }
 
   .modal-card {
-    padding: 22px 18px;
+    padding: 20px 16px;
   }
 
   .modal-footer .btn {
