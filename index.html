@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Luthier Archimedes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Decorative animated workshop background -->
+  <div class="workshop-bg" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-left"></div>
+    <div class="bg-glow bg-glow-right"></div>
+
+    <!-- Subtle decorative geometric & musical emblem -->
+    <svg class="bg-emblem" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="200" cy="200" r="165" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 8" />
+      <circle cx="200" cy="200" r="115" stroke="currentColor" stroke-width="1" />
+      <path d="M200 25 L200 375 M25 200 L375 200" stroke="currentColor" stroke-width="0.8" />
+      <!-- Golden ratio / violin scroll inspired curves -->
+      <path d="M200 75 C265 75, 295 140, 295 200 C295 265, 245 310, 185 310 C135 310, 105 270, 105 225 C105 185, 138 155, 175 155 C205 155, 225 178, 225 205 C225 225, 208 240, 190 240" stroke="currentColor" stroke-width="1.6" />
+    </svg>
+  </div>
+
+  <!-- Top utility bar (Audio toggle) -->
+  <header class="top-bar">
+    <button
+      id="audio-toggle-btn"
+      class="icon-btn"
+      type="button"
+      aria-label="Toggle sound"
+      aria-pressed="true"
+      title="Toggle Sound"
+    >
+      <span class="audio-icon" aria-hidden="true">🔊</span>
+      <span id="audio-label">Sound: On</span>
+    </button>
+  </header>
+
+  <main class="app-container">
+    <!-- ==================== TITLE SCREEN ==================== -->
+    <section id="title-screen" class="screen active" aria-labelledby="game-title">
+      <div class="title-card">
+        <div class="crest" aria-hidden="true">
+          <svg viewBox="0 0 80 80" width="64" height="64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="40" cy="40" r="36" stroke="#d4a656" stroke-width="2" />
+            <!-- Lute / Violin body silhouette -->
+            <path d="M40 14 C34 14 31 20 33 25 C35 30 26 34 26 44 C26 55 32 62 40 62 C48 62 54 55 54 44 C54 34 45 30 47 25 C49 20 46 14 40 14 Z" fill="#8b4a2b" stroke="#f0c97d" stroke-width="1.8" />
+            <!-- Sound hole & strings -->
+            <circle cx="40" cy="45" r="5" fill="#2c170d" stroke="#f0c97d" stroke-width="1.2" />
+            <line x1="38" y1="16" x2="38" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
+            <line x1="40" y1="16" x2="40" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
+            <line x1="42" y1="16" x2="42" y2="58" stroke="#f7e3b5" stroke-width="0.9" />
+          </svg>
+        </div>
+
+        <p class="eyebrow">A Musical Physics &amp; Craftsmanship Game</p>
+        <h1 id="game-title" class="game-title">Luthier Archimedes</h1>
+        <p class="subtitle">
+          Step into the master's workshop. Balance tension, geometry, and harmony
+          to craft extraordinary stringed instruments.
+        </p>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="btn btn-primary" type="button">
+            <span class="btn-icon" aria-hidden="true">▶</span>
+            Start Workshop
+          </button>
+
+          <button id="instructions-btn" class="btn btn-secondary" type="button">
+            <span class="btn-icon" aria-hidden="true">📜</span>
+            Instructions
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME SCREEN ==================== -->
+    <section id="game-screen" class="screen" aria-label="Game Workspace" hidden>
+      <div class="game-hud">
+        <button id="back-to-menu-btn" class="btn btn-small" type="button">
+          ← Main Menu
+        </button>
+        <div class="hud-info">
+          <span id="level-badge" class="hud-badge">Level 1</span>
+          <h2 id="level-title" class="hud-title">The Master's Workbench</h2>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <canvas id="game-canvas" width="900" height="520">
+          Your browser does not support the HTML5 canvas element.
+        </canvas>
+        <p id="stage-hint" class="stage-hint">
+          Move your mouse or click on the strings to test the workshop resonance!
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== INSTRUCTIONS MODAL ==================== -->
+  <div
+    id="instructions-modal"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="instructions-title"
+    hidden
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="instructions-title">How to Play</h2>
+        <button
+          id="close-instructions-btn"
+          class="close-btn"
+          type="button"
+          aria-label="Close instructions"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-intro">
+          Welcome, apprentice! As <strong>Luthier Archimedes</strong>, you combine
+          classical mechanics with musical craft to build and tune instruments.
+        </p>
+
+        <ul class="instruction-list">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <strong>Observe the Blueprint:</strong> Each level presents an
+              instrument frame and target musical notes or ratios.
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <strong>Adjust Bridges &amp; Tension:</strong> Position supports and
+              tune string tension to match the harmonic frequencies.
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <strong>Pluck &amp; Listen:</strong> Test your strings at any time to
+              hear how geometry shapes sound.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="modal-footer">
+        <button id="modal-start-btn" class="btn btn-primary" type="button">
+          Got It, Let's Begin!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts loaded in order with defer so index.html works both locally and on a server -->
+  <script src="audio.js" defer></script>
+  <script src="level.js" defer></script>
+  <script src="game.js" defer></script>
+</body>
+</html>

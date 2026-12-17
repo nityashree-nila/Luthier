@@ -1,0 +1,514 @@
+/* ==========================================================================
+   Luthier Archimedes - Stylesheet
+   Warm workshop palette, responsive layout, and beginner-friendly structure.
+   ========================================================================== */
+
+:root {
+  /* Color Palette */
+  --bg-deep: #1a100a;
+  --bg-wood: #2a1810;
+  --bg-wood-light: #3e2417;
+  --panel-bg: rgba(38, 22, 14, 0.9);
+  --panel-border: rgba(212, 166, 86, 0.35);
+
+  --gold: #d4a656;
+  --gold-bright: #f2cb7c;
+  --gold-dark: #9c722c;
+
+  --text-main: #f8eedc;
+  --text-muted: #cbb99e;
+  --text-dark: #23140b;
+
+  /* Shadows & Radii */
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --radius-lg: 20px;
+  --radius-md: 12px;
+
+  /* Typography */
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Reset & Base Styles */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text-main);
+  background: radial-gradient(circle at 50% 30%, var(--bg-wood-light) 0%, var(--bg-wood) 48%, var(--bg-deep) 100%);
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Hidden attribute helper */
+[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Workshop Background Layers
+   ========================================================================== */
+
+.workshop-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Subtle drafting / blueprint grid */
+.bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(212, 166, 86, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 166, 86, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Warm lantern glow spots */
+.bg-glow {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.35;
+}
+
+.bg-glow-left {
+  top: -140px;
+  left: -120px;
+  background: #c87a28;
+}
+
+.bg-glow-right {
+  bottom: -160px;
+  right: -120px;
+  background: #8c4119;
+}
+
+/* Rotating Archimedes geometric emblem */
+.bg-emblem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(78vw, 620px);
+  height: min(78vw, 620px);
+  color: rgba(242, 203, 124, 0.11);
+  transform: translate(-50%, -50%);
+  animation: slowSpin 90s linear infinite;
+}
+
+@keyframes slowSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   Top Bar & Utility Controls
+   ========================================================================== */
+
+.top-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  padding: 18px 24px 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+  background: rgba(38, 22, 14, 0.78);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.icon-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold-bright);
+  background: rgba(62, 36, 23, 0.92);
+}
+
+/* ==========================================================================
+   Main Layout & Screens
+   ========================================================================== */
+
+.app-container {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.screen {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.35s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Title Screen Card
+   ========================================================================== */
+
+.title-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 44px 36px 40px;
+  text-align: center;
+  background: var(--panel-bg);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(8px);
+}
+
+.crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+
+.eyebrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+.game-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-main);
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.55);
+  margin-bottom: 14px;
+}
+
+.subtitle {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 440px;
+  margin: 0 auto 30px;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 24px;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.close-btn:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 3px;
+}
+
+.btn-primary {
+  color: var(--text-dark);
+  background: linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 100%);
+  border-color: #f7deb0;
+  box-shadow: 0 6px 0 var(--gold-dark), 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
+.btn-primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--gold-dark), 0 6px 12px rgba(0, 0, 0, 0.4);
+}
+
+.btn-secondary {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--panel-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.btn-secondary:hover {
+  transform: translateY(-2px);
+  background: rgba(212, 166, 86, 0.14);
+  border-color: var(--gold);
+}
+
+.btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.btn-small {
+  padding: 9px 16px;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  background: rgba(38, 22, 14, 0.85);
+  border-color: var(--panel-border);
+}
+
+.btn-small:hover {
+  border-color: var(--gold-bright);
+}
+
+/* ==========================================================================
+   Game Screen & Canvas Area
+   ========================================================================== */
+
+#game-screen {
+  max-width: 940px;
+}
+
+.game-hud {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.hud-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-badge {
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dark);
+  background: var(--gold);
+  border-radius: 999px;
+}
+
+.hud-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--text-main);
+}
+
+.canvas-wrapper {
+  width: 100%;
+  padding: 14px;
+  background: var(--panel-bg);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  background: #23140c;
+  cursor: pointer;
+}
+
+.stage-hint {
+  margin-top: 10px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Instructions Modal
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(12, 7, 4, 0.78);
+  backdrop-filter: blur(5px);
+  animation: fadeIn 0.2s ease;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 28px;
+  background: #2b1910;
+  border: 1.5px solid var(--gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.modal-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  color: var(--gold-bright);
+}
+
+.close-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.close-btn:hover {
+  color: var(--text-main);
+  border-color: var(--gold-bright);
+}
+
+.modal-intro {
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.instruction-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.instruction-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 14px;
+  background: rgba(20, 11, 7, 0.55);
+  border: 1px solid rgba(212, 166, 86, 0.2);
+  border-radius: var(--radius-md);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.step-num {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-dark);
+  background: var(--gold);
+  border-radius: 50%;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+
+@media (max-width: 540px) {
+  .title-card {
+    padding: 32px 22px 28px;
+  }
+
+  .modal-card {
+    padding: 22px 18px;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+  }
+}
