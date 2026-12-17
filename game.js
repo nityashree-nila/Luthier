@@ -296,9 +296,13 @@ const Game = (() => {
         shape: "empty",
         basePorts: [],
         rotation: 0,
+        totalRotations: 0,
         visualAngle: 0,
         rotatable: false,
         powered: false,
+        flowOrder: -1,
+        entryDir: null,
+        fillProgress: 0,
         pulse: 0,
       }))
     );
@@ -307,8 +311,12 @@ const Game = (() => {
     activeLevel.tiles.forEach((def) => {
       grid[def.row][def.col] = {
         ...def,
+        totalRotations: def.rotation,
         visualAngle: (def.rotation * Math.PI) / 2,
         powered: false,
+        flowOrder: -1,
+        entryDir: null,
+        fillProgress: def.type === "source" ? 1 : 0,
         pulse: 0,
       };
     });
@@ -335,6 +343,11 @@ const Game = (() => {
 
     tileList.forEach((t) => {
       t.powered = false;
+      t.flowOrder = -1;
+      t.entryDir = null;
+      if (t.type !== "source") {
+        t.fillProgress = 0;
+      }
     });
 
     const source = tileList.find((t) => t.type === "source");
@@ -342,6 +355,8 @@ const Game = (() => {
 
     const queue = [source];
     source.powered = true;
+    source.flowOrder = 0;
+    source.fillProgress = 1;
 
     while (queue.length > 0) {
       const current = queue.shift();
@@ -362,10 +377,14 @@ const Game = (() => {
         const neighborPorts = getTilePorts(neighbor);
         if (neighborPorts.includes(delta.opposite)) {
           neighbor.powered = true;
+          neighbor.flowOrder = current.flowOrder + 1;
+          neighbor.entryDir = delta.opposite;
           queue.push(neighbor);
 
           const key = `${neighbor.col},${neighbor.row}`;
-          if (!previouslyPowered.has(key)) {
+          if (previouslyPowered.has(key)) {
+            neighbor.fillProgress = 1;
+          } else {
             neighbor.pulse = 1;
             if (playNotes && neighbor.type === "musical" && neighbor.frequency) {
               AudioManager.playPluck(neighbor.frequency, 0.9);
@@ -464,6 +483,7 @@ const Game = (() => {
     if (!tile.rotatable) return;
 
     tile.rotation = (tile.rotation + 1) % 4;
+    tile.totalRotations += 1;
     moves += 1;
     movesCounter.textContent = String(moves);
 
@@ -485,12 +505,13 @@ const Game = (() => {
     flowPhase += 0.06;
 
     tileList.forEach((tile) => {
-      const targetAngle = (tile.rotation * Math.PI) / 2;
-      // Handle smooth clockwise interpolation even across 2*PI wrap
-      let diff = targetAngle - tile.visualAngle;
-      if (diff < -Math.PI) diff += Math.PI * 2;
-      if (diff > Math.PI) diff -= Math.PI * 2;
-      tile.visualAngle += diff * 0.25;
+      const targetAngle = (tile.totalRotations * Math.PI) / 2;
+      tile.visualAngle += (targetAngle - tile.visualAngle) * 0.25;
+
+      // Progressive water wave fill along connected BFS order
+      if (tile.powered && tile.fillProgress < 1) {
+        tile.fillProgress = Math.min(1, tile.fillProgress + 0.08);
+      }
 
       if (tile.pulse > 0.01) {
         tile.pulse *= 0.92;
@@ -544,7 +565,7 @@ const Game = (() => {
       drawTileBackground(tile, x, y, isHovered);
 
       if (tile.type !== "empty") {
-        drawTileContents(tile, x, y);
+        drawTileContents(tile, x, y, isHovered);
       }
     });
   }
@@ -597,10 +618,16 @@ const Game = (() => {
     ctx.restore();
   }
 
-  function drawTileContents(tile, x, y) {
+  function drawTileContents(tile, x, y, isHovered) {
     const cx = x + TILE_SIZE / 2;
     const cy = y + TILE_SIZE / 2;
     const half = TILE_SIZE / 2;
+
+    // Determine downstream flow direction sign relative to the tile's base path
+    const baseEntryPort =
+      tile.entryDir === null ? null : (tile.entryDir - tile.rotation + 4) % 4;
+    const flowSign =
+      baseEntryPort !== null && baseEntryPort === tile.basePorts[1] ? 1 : -1;
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -608,13 +635,50 @@ const Game = (() => {
 
     // Draw pipe channels according to base shape (in rotation=0 orientation)
     if (tile.shape === "straight") {
-      drawPipeSegment(0, -half, 0, half, tile.powered);
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -half);
+          ctx.lineTo(0, half);
+        },
+        tile.powered,
+        tile.fillProgress,
+        flowSign
+      );
     } else if (tile.shape === "corner") {
-      drawCornerPipe(half, tile.powered);
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -half);
+          ctx.lineTo(0, 0);
+          ctx.lineTo(half, 0);
+        },
+        tile.powered,
+        tile.fillProgress,
+        flowSign
+      );
     } else if (tile.shape === "source") {
-      drawPipeSegment(0, 0, half, 0, true);
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(half, 0);
+        },
+        true,
+        1,
+        -1
+      );
     } else if (tile.shape === "cistern") {
-      drawPipeSegment(-half, 0, 0, 0, tile.powered);
+      strokePipePath(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(-half, 0);
+          ctx.lineTo(0, 0);
+        },
+        tile.powered,
+        tile.fillProgress,
+        -1
+      );
     }
 
     ctx.restore();
@@ -627,108 +691,61 @@ const Game = (() => {
     } else if (tile.type === "cistern") {
       drawCisternFixture(cx, cy, tile);
     }
+
+    // Subtle rotation hint badge on hovered rotatable tiles
+    if (isHovered && tile.rotatable) {
+      ctx.save();
+      ctx.fillStyle = "rgba(186, 230, 253, 0.9)";
+      ctx.font = "bold 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("↻", x + TILE_SIZE - 8, y + 6);
+      ctx.restore();
+    }
   }
 
-  function drawPipeSegment(x1, y1, x2, y2, powered) {
-    // Outer cryo-metallic conduit
+  /**
+   * Shared helper to render metallic cryo-conduit and animated flowing water.
+   */
+  function strokePipePath(tracePath, powered, fillProgress, flowSign) {
+    ctx.lineJoin = "round";
     ctx.lineCap = "butt";
+
+    // Outer metallic conduit
     ctx.strokeStyle = "#1e3a5f";
     ctx.lineWidth = 22;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    tracePath();
     ctx.stroke();
 
     // Inner rim highlight
     ctx.strokeStyle = powered ? "#38bdf8" : "#335c81";
     ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+    tracePath();
     ctx.stroke();
 
-    // Flowing glowing cryo-water core
+    // Water channel core
     if (powered) {
       ctx.save();
+      ctx.globalAlpha = Math.max(0.25, fillProgress);
       ctx.shadowColor = "#38bdf8";
       ctx.shadowBlur = 14;
       ctx.strokeStyle = "#bae6fd";
       ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      tracePath();
       ctx.stroke();
 
-      // Animated water pulse dashes
+      // Animated water pulse dashes flowing downstream
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 12]);
-      ctx.lineDashOffset = -flowPhase * 14;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.lineDashOffset = flowSign * flowPhase * 14;
+      tracePath();
       ctx.stroke();
       ctx.restore();
     } else {
       ctx.strokeStyle = "#081c33";
       ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    }
-  }
-
-  function drawCornerPipe(half, powered) {
-    // Outer metallic bend (North -> East in rot=0)
-    ctx.lineJoin = "round";
-    ctx.lineCap = "butt";
-
-    ctx.strokeStyle = "#1e3a5f";
-    ctx.lineWidth = 22;
-    ctx.beginPath();
-    ctx.moveTo(0, -half);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(half, 0);
-    ctx.stroke();
-
-    ctx.strokeStyle = powered ? "#38bdf8" : "#335c81";
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(0, -half);
-    ctx.lineTo(0, 0);
-    ctx.lineTo(half, 0);
-    ctx.stroke();
-
-    if (powered) {
-      ctx.save();
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = "#bae6fd";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(0, -half);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(half, 0);
-      ctx.stroke();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 12]);
-      ctx.lineDashOffset = -flowPhase * 14;
-      ctx.beginPath();
-      ctx.moveTo(0, -half);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(half, 0);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      ctx.strokeStyle = "#081c33";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(0, -half);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(half, 0);
+      tracePath();
       ctx.stroke();
     }
   }
