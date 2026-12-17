@@ -1,7 +1,8 @@
 /**
  * game.js
- * Main controller for Luthier Archimedes (Cryogenic Vault Edition).
- * Connects Play, Level Selection, Instructions, Sound buttons, and canvas preview.
+ * Main controller and puzzle engine for Luthier Archimedes.
+ * Handles menus, modals, HUD (level, moves, objective), pipe rotation,
+ * live cryo-water flow tracing, and glowing canvas rendering.
  */
 
 const Game = (() => {
@@ -9,31 +10,39 @@ const Game = (() => {
   const titleScreen = document.getElementById("title-screen");
   const gameScreen = document.getElementById("game-screen");
 
-  // Main menu buttons
+  // Main menu controls
   const playBtn = document.getElementById("play-btn");
   const levelSelectBtn = document.getElementById("level-select-btn");
   const instructionsBtn = document.getElementById("instructions-btn");
   const audioToggleBtn = document.getElementById("audio-toggle-btn");
   const audioLabel = document.getElementById("audio-label");
   const audioIcon = audioToggleBtn.querySelector(".audio-icon");
-
   const selectedChamberName = document.getElementById("selected-chamber-name");
 
-  // HUD elements
+  // HUD controls & stats
   const backToMenuBtn = document.getElementById("back-to-menu-btn");
+  const resetLevelBtn = document.getElementById("reset-level-btn");
   const hudAudioBtn = document.getElementById("hud-audio-btn");
   const hudAudioLabel = document.getElementById("hud-audio-label");
   const hudAudioIcon = hudAudioBtn.querySelector(".hud-audio-icon");
   const levelBadge = document.getElementById("level-badge");
   const levelTitle = document.getElementById("level-title");
+  const movesCounter = document.getElementById("moves-counter");
+  const levelObjective = document.getElementById("level-objective");
   const stageHint = document.getElementById("stage-hint");
 
-  // Instructions modal
+  // Victory overlay
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victoryTitle = document.getElementById("victory-title");
+  const victorySummary = document.getElementById("victory-summary");
+  const replayBtn = document.getElementById("replay-btn");
+  const victoryMenuBtn = document.getElementById("victory-menu-btn");
+
+  // Modals
   const instructionsModal = document.getElementById("instructions-modal");
   const closeInstructionsBtn = document.getElementById("close-instructions-btn");
   const modalPlayBtn = document.getElementById("modal-play-btn");
 
-  // Level selection modal
   const levelSelectModal = document.getElementById("level-select-modal");
   const closeLevelSelectBtn = document.getElementById("close-level-select-btn");
   const levelGrid = document.getElementById("level-grid");
@@ -44,14 +53,35 @@ const Game = (() => {
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
+  // Neighbor offsets indexed by direction: 0=N, 1=E, 2=S, 3=W
+  const DIR_DELTAS = [
+    { dc: 0, dr: -1, opposite: 2 },
+    { dc: 1, dr: 0, opposite: 3 },
+    { dc: 0, dr: 1, opposite: 0 },
+    { dc: -1, dr: 0, opposite: 1 },
+  ];
+
+  // Active puzzle state
   let isPlaying = false;
   let animationFrameId = null;
-  let stringStates = [];
   let lastTriggerBtn = null;
 
-  /**
-   * Initializes UI event listeners and renders initial chamber state.
-   */
+  let activeLevel = null;
+  let grid = [];
+  let tileList = [];
+  let moves = 0;
+  let isSolved = false;
+  let cisternFill = 0;
+  let hoveredCell = null;
+  let flowPhase = 0;
+  let victoryTimerId = null;
+
+  // Layout metrics computed per level
+  const TILE_SIZE = 104;
+  const TILE_GAP = 10;
+  let gridOriginX = 0;
+  let gridOriginY = 0;
+
   function init() {
     playBtn.addEventListener("click", startGame);
     levelSelectBtn.addEventListener("click", openLevelSelect);
@@ -59,7 +89,17 @@ const Game = (() => {
     audioToggleBtn.addEventListener("click", handleAudioToggle);
 
     backToMenuBtn.addEventListener("click", returnToMenu);
+    resetLevelBtn.addEventListener("click", () => {
+      AudioManager.playClick();
+      loadLevelState();
+    });
     hudAudioBtn.addEventListener("click", handleAudioToggle);
+
+    replayBtn.addEventListener("click", () => {
+      AudioManager.playClick();
+      loadLevelState();
+    });
+    victoryMenuBtn.addEventListener("click", returnToMenu);
 
     closeInstructionsBtn.addEventListener("click", () => closeModal(instructionsModal));
     modalPlayBtn.addEventListener("click", () => {
@@ -73,39 +113,34 @@ const Game = (() => {
       startGame();
     });
 
-    // Backdrop click closes open modals
     [instructionsModal, levelSelectModal].forEach((modal) => {
       modal.addEventListener("click", (event) => {
-        if (event.target === modal) {
-          closeModal(modal);
-        }
+        if (event.target === modal) closeModal(modal);
       });
     });
 
-    // Escape key closes whichever modal is open
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (!instructionsModal.hidden) closeModal(instructionsModal);
       if (!levelSelectModal.hidden) closeModal(levelSelectModal);
     });
 
+    canvas.addEventListener("mousemove", handleCanvasMove);
+    canvas.addEventListener("mouseleave", () => {
+      hoveredCell = null;
+      canvas.style.cursor = "default";
+    });
     canvas.addEventListener("click", handleCanvasClick);
 
     updateSelectedChamberBanner();
     syncAudioButtons(AudioManager.getMuted());
   }
 
-  /**
-   * Updates the selected chamber indicator on the main menu.
-   */
   function updateSelectedChamberBanner() {
     const level = LevelManager.getCurrentLevel();
     selectedChamberName.textContent = `${level.badge} — ${level.title}`;
   }
 
-  /**
-   * Populates the Level Selection grid from LevelManager.
-   */
   function renderLevelGrid() {
     const levels = LevelManager.getAllLevels();
     const activeIndex = LevelManager.getSelectedIndex();
@@ -146,7 +181,7 @@ const Game = (() => {
         LevelManager.selectLevel(index);
         updateSelectedChamberBanner();
         renderLevelGrid();
-        levelSelectFeedback.textContent = `${level.badge}: ${level.title} ready for calibration.`;
+        levelSelectFeedback.textContent = `${level.badge}: ${level.title} selected.`;
       });
 
       levelGrid.appendChild(card);
@@ -196,23 +231,9 @@ const Game = (() => {
     hudAudioLabel.textContent = label;
   }
 
-  /**
-   * Launches the selected cryogenic chamber workspace.
-   */
   function startGame() {
     AudioManager.playStartChord();
-    const level = LevelManager.getCurrentLevel();
-
-    levelBadge.textContent = level.badge;
-    levelTitle.textContent = level.title;
-    stageHint.textContent = level.hint;
-
-    stringStates = level.strings.map((str, idx) => ({
-      ...str,
-      y: 175 + idx * 58,
-      vibration: 0,
-      phase: 0,
-    }));
+    loadLevelState();
 
     titleScreen.hidden = true;
     titleScreen.classList.remove("active");
@@ -224,18 +245,17 @@ const Game = (() => {
     startRenderLoop();
   }
 
-  /**
-   * Returns to the Main Menu screen.
-   */
   function returnToMenu() {
     AudioManager.playClick();
     isPlaying = false;
+    clearTimeout(victoryTimerId);
 
     if (animationFrameId !== null) {
       cancelAnimationFrame(animationFrameId);
       animationFrameId = null;
     }
 
+    victoryOverlay.hidden = true;
     gameScreen.hidden = true;
     gameScreen.classList.remove("active");
 
@@ -244,130 +264,591 @@ const Game = (() => {
     playBtn.focus();
   }
 
-  function handleCanvasClick(event) {
-    if (!isPlaying) return;
+  /**
+   * Resets and builds the grid state for the currently selected level.
+   */
+  function loadLevelState() {
+    clearTimeout(victoryTimerId);
+    activeLevel = LevelManager.getCurrentLevel();
+    moves = 0;
+    isSolved = false;
+    cisternFill = 0;
+    hoveredCell = null;
 
-    const rect = canvas.getBoundingClientRect();
-    const scaleY = canvas.height / rect.height;
-    const clickY = (event.clientY - rect.top) * scaleY;
+    levelBadge.textContent = activeLevel.badge;
+    levelTitle.textContent = activeLevel.title;
+    levelObjective.textContent = activeLevel.objective;
+    stageHint.textContent = activeLevel.hint;
+    movesCounter.textContent = "0";
+    victoryOverlay.hidden = true;
 
-    stringStates.forEach((str) => {
-      if (Math.abs(clickY - str.y) <= 22) {
-        str.vibration = 14;
-        str.phase = 0;
-        AudioManager.playPluck(str.frequency, 1.0);
-      }
+    const totalW = activeLevel.cols * TILE_SIZE + (activeLevel.cols - 1) * TILE_GAP;
+    const totalH = activeLevel.rows * TILE_SIZE + (activeLevel.rows - 1) * TILE_GAP;
+    gridOriginX = Math.round((canvas.width - totalW) / 2);
+    gridOriginY = Math.round((canvas.height - totalH) / 2);
+
+    // Initialize empty grid
+    grid = Array.from({ length: activeLevel.rows }, (_, r) =>
+      Array.from({ length: activeLevel.cols }, (_, c) => ({
+        col: c,
+        row: r,
+        type: "empty",
+        shape: "empty",
+        basePorts: [],
+        rotation: 0,
+        visualAngle: 0,
+        rotatable: false,
+        powered: false,
+        pulse: 0,
+      }))
+    );
+
+    // Place level tiles onto the grid
+    activeLevel.tiles.forEach((def) => {
+      grid[def.row][def.col] = {
+        ...def,
+        visualAngle: (def.rotation * Math.PI) / 2,
+        powered: false,
+        pulse: 0,
+      };
     });
+
+    tileList = grid.flat();
+    evaluateWaterFlow(false);
+  }
+
+  /**
+   * Computes current open ports [0..3] for a tile based on its integer rotation.
+   */
+  function getTilePorts(tile) {
+    return tile.basePorts.map((port) => (port + tile.rotation) % 4);
+  }
+
+  /**
+   * Traces cryo-water from the Water Source through matching connected ports.
+   * @param {boolean} playNotes - Whether to play musical notes on newly powered components.
+   */
+  function evaluateWaterFlow(playNotes = true) {
+    const previouslyPowered = new Set(
+      tileList.filter((t) => t.powered).map((t) => `${t.col},${t.row}`)
+    );
+
+    tileList.forEach((t) => {
+      t.powered = false;
+    });
+
+    const source = tileList.find((t) => t.type === "source");
+    if (!source) return;
+
+    const queue = [source];
+    source.powered = true;
+
+    while (queue.length > 0) {
+      const current = queue.shift();
+      const ports = getTilePorts(current);
+
+      ports.forEach((dir) => {
+        const delta = DIR_DELTAS[dir];
+        const nc = current.col + delta.dc;
+        const nr = current.row + delta.dr;
+
+        if (nr < 0 || nr >= activeLevel.rows || nc < 0 || nc >= activeLevel.cols) {
+          return;
+        }
+
+        const neighbor = grid[nr][nc];
+        if (neighbor.powered || neighbor.type === "empty") return;
+
+        const neighborPorts = getTilePorts(neighbor);
+        if (neighborPorts.includes(delta.opposite)) {
+          neighbor.powered = true;
+          queue.push(neighbor);
+
+          const key = `${neighbor.col},${neighbor.row}`;
+          if (!previouslyPowered.has(key)) {
+            neighbor.pulse = 1;
+            if (playNotes && neighbor.type === "musical" && neighbor.frequency) {
+              AudioManager.playPluck(neighbor.frequency, 0.9);
+            }
+          }
+        }
+      });
+    }
+
+    checkWinCondition();
+  }
+
+  function checkWinCondition() {
+    const musicalTiles = tileList.filter((t) => t.type === "musical");
+    const poweredMusical = musicalTiles.filter((t) => t.powered);
+    const cistern = tileList.find((t) => t.type === "cistern");
+
+    if (!cistern) return;
+
+    if (cistern.powered && poweredMusical.length < musicalTiles.length) {
+      const missing = musicalTiles.length - poweredMusical.length;
+      stageHint.textContent = `Water reached the cistern, but ${missing} musical component(s) still need connection!`;
+      return;
+    }
+
+    if (cistern.powered && poweredMusical.length === musicalTiles.length && !isSolved) {
+      isSolved = true;
+      stageHint.textContent = "All harmonic nodes energized — melody complete!";
+      AudioManager.playVictoryMelody(activeLevel.victoryMelody);
+
+      victoryTimerId = setTimeout(() => {
+        victoryTitle.textContent = `${activeLevel.title} Awakened!`;
+        victorySummary.textContent = `Cryo-water energized all ${musicalTiles.length} musical components and filled the cistern in ${moves} move${moves === 1 ? "" : "s"}.`;
+        victoryOverlay.hidden = false;
+      }, 850);
+    } else if (!isSolved) {
+      stageHint.textContent = `${poweredMusical.length} of ${musicalTiles.length} musical components energized.`;
+    }
+  }
+
+  /**
+   * Maps a mouse event to a grid cell { col, row } or null if outside.
+   */
+  function getCellFromEvent(event) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const x = (event.clientX - rect.left) * scaleX;
+    const y = (event.clientY - rect.top) * scaleY;
+
+    const step = TILE_SIZE + TILE_GAP;
+    const relX = x - gridOriginX;
+    const relY = y - gridOriginY;
+
+    if (relX < 0 || relY < 0) return null;
+
+    const col = Math.floor(relX / step);
+    const row = Math.floor(relY / step);
+
+    if (col < 0 || col >= activeLevel.cols || row < 0 || row >= activeLevel.rows) {
+      return null;
+    }
+
+    // Ignore clicks in the gap between tiles
+    if (relX % step > TILE_SIZE || relY % step > TILE_SIZE) {
+      return null;
+    }
+
+    return { col, row };
+  }
+
+  function handleCanvasMove(event) {
+    if (!isPlaying || isSolved) {
+      canvas.style.cursor = "default";
+      hoveredCell = null;
+      return;
+    }
+
+    const cell = getCellFromEvent(event);
+    if (cell && grid[cell.row][cell.col].rotatable) {
+      hoveredCell = cell;
+      canvas.style.cursor = "pointer";
+    } else {
+      hoveredCell = null;
+      canvas.style.cursor = "default";
+    }
+  }
+
+  function handleCanvasClick(event) {
+    if (!isPlaying || isSolved) return;
+
+    const cell = getCellFromEvent(event);
+    if (!cell) return;
+
+    const tile = grid[cell.row][cell.col];
+    if (!tile.rotatable) return;
+
+    tile.rotation = (tile.rotation + 1) % 4;
+    moves += 1;
+    movesCounter.textContent = String(moves);
+
+    AudioManager.playRotate();
+    evaluateWaterFlow(true);
   }
 
   function startRenderLoop() {
     function frame() {
       if (!isPlaying) return;
-      drawCryoVaultCanvas();
+      updateAnimations();
+      drawPuzzleScene();
       animationFrameId = requestAnimationFrame(frame);
     }
     frame();
   }
 
-  /**
-   * Renders the glowing blue ice resonance deck for the active chamber preview.
-   */
-  function drawCryoVaultCanvas() {
+  function updateAnimations() {
+    flowPhase += 0.06;
+
+    tileList.forEach((tile) => {
+      const targetAngle = (tile.rotation * Math.PI) / 2;
+      // Handle smooth clockwise interpolation even across 2*PI wrap
+      let diff = targetAngle - tile.visualAngle;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      if (diff > Math.PI) diff -= Math.PI * 2;
+      tile.visualAngle += diff * 0.25;
+
+      if (tile.pulse > 0.01) {
+        tile.pulse *= 0.92;
+      } else {
+        tile.pulse = 0;
+      }
+    });
+
+    if (isSolved && cisternFill < 1) {
+      cisternFill = Math.min(1, cisternFill + 0.025);
+    }
+  }
+
+  function drawPuzzleScene() {
     const w = canvas.width;
     const h = canvas.height;
 
-    // Deep cryogenic chamber backdrop
-    const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 480);
-    bgGrad.addColorStop(0, "#0b2747");
-    bgGrad.addColorStop(0.6, "#06162b");
+    // Cryogenic chamber floor background
+    const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, 500);
+    bgGrad.addColorStop(0, "#0b2544");
+    bgGrad.addColorStop(0.65, "#051428");
     bgGrad.addColorStop(1, "#020a14");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle holographic cryo circles
+    // Subtle blueprint grid behind tiles
     ctx.save();
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.16)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 185, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 118, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Frosted glass acoustic deck
-    const deckX = 110;
-    const deckY = 120;
-    const deckW = w - 220;
-    const deckH = 290;
-
-    ctx.save();
-    ctx.shadowColor = "rgba(56, 189, 248, 0.35)";
-    ctx.shadowBlur = 24;
-    ctx.fillStyle = "rgba(10, 34, 62, 0.78)";
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(deckX, deckY, deckW, deckH, 24);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Central cryo-core aperture
-    ctx.save();
-    ctx.shadowColor = "rgba(125, 211, 252, 0.55)";
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = "#031121";
-    ctx.strokeStyle = "#bae6fd";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(w / 2, deckY + deckH / 2, 58, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // Left and right cryo-titanium bridges
-    const leftX = deckX + 44;
-    const rightX = deckX + deckW - 44;
-
-    ctx.fillStyle = "#bae6fd";
-    ctx.fillRect(leftX - 5, deckY + 28, 10, deckH - 56);
-    ctx.fillRect(rightX - 5, deckY + 28, 10, deckH - 56);
-
-    // Draw glowing blue ice strings
-    stringStates.forEach((str) => {
-      if (str.vibration > 0.1) {
-        str.phase += 0.58;
-        str.vibration *= 0.93;
-      } else {
-        str.vibration = 0;
-      }
-
-      const offset = Math.sin(str.phase) * str.vibration;
-
-      ctx.save();
-      ctx.shadowColor = str.color;
-      ctx.shadowBlur = str.vibration > 0.5 ? 18 : 10;
-      ctx.strokeStyle = str.color;
-      ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.07)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 36) {
       ctx.beginPath();
-      ctx.moveTo(leftX, str.y);
-      ctx.quadraticCurveTo(w / 2, str.y + offset, rightX, str.y);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Draw every tile
+    tileList.forEach((tile) => {
+      const x = gridOriginX + tile.col * (TILE_SIZE + TILE_GAP);
+      const y = gridOriginY + tile.row * (TILE_SIZE + TILE_GAP);
+      const isHovered =
+        hoveredCell && hoveredCell.col === tile.col && hoveredCell.row === tile.row;
+
+      drawTileBackground(tile, x, y, isHovered);
+
+      if (tile.type !== "empty") {
+        drawTileContents(tile, x, y);
+      }
+    });
+  }
+
+  function drawTileBackground(tile, x, y, isHovered) {
+    ctx.save();
+
+    if (tile.type === "empty") {
+      ctx.fillStyle = "rgba(6, 20, 38, 0.55)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.lineWidth = 1;
+    } else {
+      ctx.fillStyle = tile.powered
+        ? "rgba(12, 42, 74, 0.9)"
+        : "rgba(8, 28, 52, 0.85)";
+      ctx.strokeStyle = isHovered
+        ? "#e0f7ff"
+        : tile.powered
+          ? "#38bdf8"
+          : "rgba(125, 211, 252, 0.35)";
+      ctx.lineWidth = isHovered ? 2.5 : 1.5;
+
+      if (isHovered || tile.powered) {
+        ctx.shadowColor = isHovered ? "rgba(186, 230, 253, 0.65)" : "rgba(56, 189, 248, 0.35)";
+        ctx.shadowBlur = isHovered ? 16 : 12;
+      }
+    }
+
+    ctx.beginPath();
+    ctx.roundRect(x, y, TILE_SIZE, TILE_SIZE, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle corner rivets on interactive/functional tiles
+    if (tile.type !== "empty") {
+      ctx.fillStyle = tile.rotatable ? "rgba(125, 211, 252, 0.55)" : "rgba(148, 163, 184, 0.4)";
+      const inset = 10;
+      [
+        [x + inset, y + inset],
+        [x + TILE_SIZE - inset, y + inset],
+        [x + inset, y + TILE_SIZE - inset],
+        [x + TILE_SIZE - inset, y + TILE_SIZE - inset],
+      ].forEach(([rx, ry]) => {
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    ctx.restore();
+  }
+
+  function drawTileContents(tile, x, y) {
+    const cx = x + TILE_SIZE / 2;
+    const cy = y + TILE_SIZE / 2;
+    const half = TILE_SIZE / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tile.visualAngle);
+
+    // Draw pipe channels according to base shape (in rotation=0 orientation)
+    if (tile.shape === "straight") {
+      drawPipeSegment(0, -half, 0, half, tile.powered);
+    } else if (tile.shape === "corner") {
+      drawCornerPipe(half, tile.powered);
+    } else if (tile.shape === "source") {
+      drawPipeSegment(0, 0, half, 0, true);
+    } else if (tile.shape === "cistern") {
+      drawPipeSegment(-half, 0, 0, 0, tile.powered);
+    }
+
+    ctx.restore();
+
+    // Draw upright center fixtures (so labels remain readable when rotating)
+    if (tile.type === "source") {
+      drawWaterSourceFixture(cx, cy);
+    } else if (tile.type === "musical") {
+      drawMusicalComponentFixture(cx, cy, tile);
+    } else if (tile.type === "cistern") {
+      drawCisternFixture(cx, cy, tile);
+    }
+  }
+
+  function drawPipeSegment(x1, y1, x2, y2, powered) {
+    // Outer cryo-metallic conduit
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = "#1e3a5f";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Inner rim highlight
+    ctx.strokeStyle = powered ? "#38bdf8" : "#335c81";
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Flowing glowing cryo-water core
+    if (powered) {
+      ctx.save();
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Animated water pulse dashes
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 12]);
+      ctx.lineDashOffset = -flowPhase * 14;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
       ctx.stroke();
       ctx.restore();
+    } else {
+      ctx.strokeStyle = "#081c33";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+  }
 
-      ctx.fillStyle = "#e0f7ff";
-      ctx.font = "bold 14px 'Segoe UI', sans-serif";
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      ctx.fillText(str.label, leftX - 16, str.y);
-    });
+  function drawCornerPipe(half, powered) {
+    // Outer metallic bend (North -> East in rot=0)
+    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
 
-    ctx.fillStyle = "rgba(186, 230, 253, 0.88)";
-    ctx.font = "16px 'Segoe UI', sans-serif";
+    ctx.strokeStyle = "#1e3a5f";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(0, -half);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(half, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = powered ? "#38bdf8" : "#335c81";
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(0, -half);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(half, 0);
+    ctx.stroke();
+
+    if (powered) {
+      ctx.save();
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(half, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 12]);
+      ctx.lineDashOffset = -flowPhase * 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(half, 0);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = "#081c33";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, -half);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(half, 0);
+      ctx.stroke();
+    }
+  }
+
+  function drawWaterSourceFixture(cx, cy) {
+    ctx.save();
+    ctx.shadowColor = "rgba(56, 189, 248, 0.7)";
+    ctx.shadowBlur = 16;
+
+    // Glowing source tank
+    ctx.fillStyle = "#0369a1";
+    ctx.strokeStyle = "#bae6fd";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner ice-water droplet core
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#021324";
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("Cryo-Vault Calibration Deck — Pluck the glowing ice strings!", w / 2, 66);
+    ctx.textBaseline = "middle";
+    ctx.fillText("SRC", cx, cy);
+    ctx.restore();
+  }
+
+  function drawMusicalComponentFixture(cx, cy, tile) {
+    ctx.save();
+
+    // Expanding resonance ripple when newly powered
+    if (tile.pulse > 0.02) {
+      ctx.strokeStyle = `rgba(186, 230, 253, ${tile.pulse * 0.85})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26 + (1 - tile.pulse) * 24, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (tile.powered) {
+      ctx.shadowColor = "rgba(125, 211, 252, 0.85)";
+      ctx.shadowBlur = 18;
+    }
+
+    // Harmonic chamber ring
+    ctx.fillStyle = tile.powered ? "#0c4a6e" : "#0b223d";
+    ctx.strokeStyle = tile.powered ? "#e0f7ff" : "#7dd3fc";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner brass-ice ring accent
+    ctx.strokeStyle = tile.powered ? "#7dd3fc" : "rgba(125, 211, 252, 0.4)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Musical note symbol & pitch label
+    ctx.fillStyle = tile.powered ? "#ffffff" : "#bae6fd";
+    ctx.font = "bold 14px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`♪ ${tile.note}`, cx, cy);
+
+    ctx.restore();
+  }
+
+  function drawCisternFixture(cx, cy, tile) {
+    const tankW = 54;
+    const tankH = 58;
+    const left = cx - tankW / 2;
+    const top = cy - tankH / 2;
+
+    ctx.save();
+    if (tile.powered) {
+      ctx.shadowColor = "rgba(56, 189, 248, 0.75)";
+      ctx.shadowBlur = 20;
+    }
+
+    // Tank shell
+    ctx.fillStyle = "#06182c";
+    ctx.strokeStyle = tile.powered ? "#e0f7ff" : "#7dd3fc";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(left, top, tankW, tankH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated water fill level inside cistern
+    const fillRatio = tile.powered ? Math.max(0.25, cisternFill) : 0;
+    if (fillRatio > 0) {
+      const fillH = (tankH - 6) * fillRatio;
+      const fillTop = top + tankH - 3 - fillH;
+      const waterGrad = ctx.createLinearGradient(0, fillTop, 0, top + tankH);
+      waterGrad.addColorStop(0, "#bae6fd");
+      waterGrad.addColorStop(1, "#0284c7");
+
+      ctx.fillStyle = waterGrad;
+      ctx.beginPath();
+      ctx.roundRect(left + 3, fillTop, tankW - 6, fillH, 7);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = tile.powered && cisternFill > 0.5 ? "#031526" : "#e0f7ff";
+    ctx.font = "bold 10px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CISTERN", cx, cy - 6);
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillText(`♪ ${tile.note}`, cx, cy + 10);
+
+    ctx.restore();
   }
 
   return { init };
